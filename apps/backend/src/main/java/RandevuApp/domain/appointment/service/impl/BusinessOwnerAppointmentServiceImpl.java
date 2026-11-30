@@ -3,6 +3,7 @@ package RandevuApp.domain.appointment.service.impl;
 import RandevuApp.domain.appointment.dto.AppointmentResponse;
 import RandevuApp.domain.appointment.dto.BusinessAppointmentFilter;
 import RandevuApp.domain.appointment.dto.RescheduleAppointmentRequest;
+import RandevuApp.domain.appointment.availability.service.IAvailabilityDomainService;
 import RandevuApp.domain.appointment.mapper.AppointmentMapper;
 import RandevuApp.domain.appointment.model.Appointment;
 import RandevuApp.domain.appointment.model.AppointmentStatus;
@@ -23,6 +24,7 @@ public class BusinessOwnerAppointmentServiceImpl implements IBusinessOwnerAppoin
 
     private final IAppointmentDomainService appointmentDomainService;
     private final AppointmentMapper appointmentMapper;
+    private final IAvailabilityDomainService availabilityDomainService;
 
     @Override
     public AppointmentResponse get(Long businessId, Long appointmentId) {
@@ -46,7 +48,23 @@ public class BusinessOwnerAppointmentServiceImpl implements IBusinessOwnerAppoin
 
     @Override
     public AppointmentResponse reschedule(Long businessId, Long appointmentId, RescheduleAppointmentRequest request) {
-        return null;
+        Appointment appointment = loadForBusiness(businessId, appointmentId);
+
+        availabilityDomainService.validateSlotAvailability(
+                businessId,
+                appointment.getStaff().getId(),
+                request.newStartTime(),
+                request.newEndTime(),
+                appointmentId
+        );
+
+        appointmentDomainService.reschedule(
+                appointment,
+                request.newStartTime(),
+                request.newEndTime()
+        );
+
+        return appointmentMapper.mapToResponse(appointment);
     }
 
     @Override
