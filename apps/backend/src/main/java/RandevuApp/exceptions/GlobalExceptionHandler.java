@@ -17,6 +17,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -153,6 +154,15 @@ public class GlobalExceptionHandler {
                 "Content type '" + ex.getContentType() + "' not supported"
         );
         return buildErrorResponse(ErrorCode.ERROR_UNSUPPORTED_FILE_TYPE, body);
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiErrorResponse> handleMissingServletRequestParameter(
+            MissingServletRequestParameterException ex) {
+        String message = String.format("Required request parameter '%s' is missing.", ex.getParameterName());
+
+        ApiErrorResponse body = new ApiErrorResponse(ErrorCode.ERROR_INVALID_INPUT, message);
+        return buildErrorResponse(ErrorCode.ERROR_INVALID_INPUT, body);
     }
 
     // 4. DATABASE & DATA INTEGRITY
