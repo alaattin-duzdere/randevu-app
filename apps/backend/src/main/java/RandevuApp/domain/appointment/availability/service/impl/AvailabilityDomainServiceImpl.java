@@ -39,6 +39,12 @@ public class AvailabilityDomainServiceImpl implements IAvailabilityDomainService
 
     @Override
     public List<TimeSlot> getAvailableSlotsForStaff(Long businessId, Long staffId, LocalDate date, int serviceDurationMinutes) {
+        if (date == null) {
+            throw new InvalidInputException("Tarih boş olamaz.");
+        }
+        if (serviceDurationMinutes <= 0) {
+            throw new InvalidInputException("Hizmet süresi 0'dan büyük olmalıdır.");
+        }
 
         Optional<BusinessOperatingHour> operatingHourOpt = businessScheduleDomainService.getEffectiveOperatingHours(businessId, date);
         if (operatingHourOpt.isEmpty()) {
@@ -47,12 +53,16 @@ public class AvailabilityDomainServiceImpl implements IAvailabilityDomainService
 
         BusinessOperatingHour operatingHour = operatingHourOpt.get();
 
-        if (operatingHour.isClosed()){
+        if (operatingHour.isClosed() || operatingHour.getOpenTime() == null || operatingHour.getCloseTime() == null) {
             return new ArrayList<>();
         }
 
         LocalDateTime openTime = date.atTime(operatingHour.getOpenTime());
         LocalDateTime closeTime = date.atTime(operatingHour.getCloseTime());
+
+        if (!openTime.isBefore(closeTime)) {
+            return new ArrayList<>();
+        }
 
         List<TimeSlot> blockers = getBlockersForStaffAndDate(staffId, openTime, closeTime);
 
@@ -112,6 +122,13 @@ public class AvailabilityDomainServiceImpl implements IAvailabilityDomainService
 
     @Override
     public Map<LocalDate, List<TimeSlot>> getAvailableSlotsForDateRange(Long businessId, Long staffId, LocalDate startDate, LocalDate endDate, int serviceDurationMinutes) {
+        if (startDate == null || endDate == null) {
+            throw new InvalidInputException("Başlangıç ve bitiş tarihi boş olamaz.");
+        }
+        if (serviceDurationMinutes <= 0) {
+            throw new InvalidInputException("Hizmet süresi 0'dan büyük olmalıdır.");
+        }
+
         Map<LocalDate, List<TimeSlot>> weeklyAvailability = new LinkedHashMap<>();
 
         if (startDate.isAfter(endDate)) {
@@ -130,6 +147,9 @@ public class AvailabilityDomainServiceImpl implements IAvailabilityDomainService
 
     @Override
     public void validateSlotAvailability(Long businessId, Long staffId, LocalDateTime requestedStartTime, LocalDateTime requestedEndTime, Long excludeAppointmentId) {
+        if (requestedStartTime == null || requestedEndTime == null) {
+            throw new InvalidInputException("Randevu başlangıç ve bitiş zamanı boş olamaz.");
+        }
 
         if (!requestedStartTime.isBefore(requestedEndTime)) {
             throw new InvalidInputException("Randevu bitiş zamanı, başlangıç zamanından sonra olmalıdır.");
@@ -139,7 +159,8 @@ public class AvailabilityDomainServiceImpl implements IAvailabilityDomainService
 
         Optional<BusinessOperatingHour> operatingHourOpt = businessScheduleDomainService.getEffectiveOperatingHours(businessId, requestedDate);
 
-        if (operatingHourOpt.isEmpty() || operatingHourOpt.get().isClosed()) {
+        if (operatingHourOpt.isEmpty() || operatingHourOpt.get().isClosed()
+                || operatingHourOpt.get().getOpenTime() == null || operatingHourOpt.get().getCloseTime() == null) {
             throw new BusinessClosedException("İşletme bu tarihte kapalıdır.");
         }
 

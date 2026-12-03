@@ -2,14 +2,17 @@ package RandevuApp.domain.appointment.availability.controller;
 
 import RandevuApp.domain.appointment.availability.service.IAvailabilityService;
 import RandevuApp.domain.appointment.dto.AvailableSlotsResponse;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+@Validated
 @RestController
 @RequestMapping("/businesses/{businessId}/staff/{staffId}/availability")
 @RequiredArgsConstructor
@@ -22,7 +25,7 @@ public class AvailabilityController {
             @PathVariable Long businessId,
             @PathVariable Long staffId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @RequestParam int serviceDurationMinutes) {
+            @RequestParam @Positive(message = "Hizmet süresi 0'dan büyük olmalıdır.") int serviceDurationMinutes) {
 
         return availabilityService.getAvailableSlotsForStaff(businessId, staffId, date, serviceDurationMinutes);
     }
@@ -33,7 +36,7 @@ public class AvailabilityController {
             @PathVariable Long staffId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
-            @RequestParam int serviceDurationMinutes) {
+            @RequestParam @Positive(message = "Hizmet süresi 0'dan büyük olmalıdır.") int serviceDurationMinutes) {
 
         return availabilityService.getAvailableSlotsForDateRange(businessId, staffId, startDate, endDate, serviceDurationMinutes);
     }

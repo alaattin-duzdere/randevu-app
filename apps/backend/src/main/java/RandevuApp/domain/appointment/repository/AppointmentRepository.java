@@ -19,11 +19,11 @@ public interface AppointmentRepository extends JpaRepository<Appointment,Long>, 
     boolean existsByUserIdAndAppointmentStatusIn(Long userId, List<AppointmentStatus> statuses);
 
     @Query("""
-           SELECT a FROM Appointment a 
-           WHERE a.staff.id = :staffId 
-           AND a.appointmentStatus IN :activeStatuses 
-           AND a.startTime < :openTime 
-           AND a.endTime > :closeTime
+           SELECT a FROM Appointment a
+           WHERE a.staff.id = :staffId
+           AND a.appointmentStatus IN :activeStatuses
+           AND a.startTime < :closeTime
+           AND a.endTime > :openTime
            """)
     List<Appointment> findActiveAppointmentsByStaffAndFrame(
             @Param("staffId") Long staffId,
