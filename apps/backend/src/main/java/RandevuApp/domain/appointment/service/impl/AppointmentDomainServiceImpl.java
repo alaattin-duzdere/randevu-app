@@ -2,6 +2,8 @@ package RandevuApp.domain.appointment.service.impl;
 
 import RandevuApp.domain.appointment.model.Appointment;
 import RandevuApp.domain.appointment.model.AppointmentStatus;
+import RandevuApp.domain.appointment.model.CancelledByType;
+import RandevuApp.domain.appointment.model.AppointmentCancellation;
 import RandevuApp.domain.appointment.repository.AppointmentRepository;
 import RandevuApp.domain.appointment.repository.AppointmentSpecs;
 import RandevuApp.domain.appointment.service.IAppointmentDomainService;
@@ -132,5 +134,24 @@ public class AppointmentDomainServiceImpl implements IAppointmentDomainService {
     @Override
     public List<Appointment> findConflictingAppointments(Long staffId, LocalDateTime requestedStartTime, LocalDateTime requestedEndTime, List<AppointmentStatus> activeStatuses) {
         return appointmentRepository.findConflictingAppointments(staffId, requestedStartTime, requestedEndTime, activeStatuses);
+    }
+
+    @Override
+    public void cancel(Appointment appointment, Long cancelledByUserId, CancelledByType cancelledByType,
+                       String cancellationReason, String cancellationNote) {
+        transitionStatus(appointment, AppointmentStatus.CANCELLED);
+
+        AppointmentCancellation cancellation = appointment.getCancellation();
+        if (cancellation == null) {
+            cancellation = new AppointmentCancellation();
+            cancellation.setAppointment(appointment);
+            appointment.setCancellation(cancellation);
+        }
+
+        cancellation.setCancelledAt(LocalDateTime.now());
+        cancellation.setCancelledByType(cancelledByType);
+        cancellation.setCancelledByUserId(cancelledByUserId);
+        cancellation.setCancellationReason(cancellationReason);
+        cancellation.setCancellationNote(cancellationNote);
     }
 }
