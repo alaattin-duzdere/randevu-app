@@ -8,6 +8,8 @@ import RandevuApp.domain.business.model.Business;
 import RandevuApp.domain.business.model.BusinessSettings;
 import RandevuApp.domain.business.service.IBusinessDomainService;
 import RandevuApp.domain.business.service.IBusinessSettingsService;
+import RandevuApp.domain.business.repository.BusinessSettingsRepository;
+import RandevuApp.exceptions.client.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,13 +21,14 @@ public class BusinessSettingsServiceImpl implements IBusinessSettingsService {
     private final BusinessProperties businessProperties;
     private final IBusinessDomainService businessDomainService;
     private final BusinessMapper mapper;
+    private final BusinessSettingsRepository businessSettingsRepository;
 
     public BusinessSettings createDefaultSettings() {
-
         BusinessProperties.Defaults defaults = businessProperties.getDefaults();
 
         BusinessSettings defaultSettings = new BusinessSettings();
         defaultSettings.setSlotDurationTime(defaults.getSlotDurationTime());
+        defaultSettings.setCancellationWindowHours(defaults.getCancellationWindowHours());
 
         return defaultSettings;
     }
@@ -33,10 +36,8 @@ public class BusinessSettingsServiceImpl implements IBusinessSettingsService {
     @Override
     @Transactional(readOnly = true)
     public BusinessSettingsResponse getSettingsByBusinessId(Long businessId) {
-        Business business = businessDomainService.getById(businessId);
-
-        BusinessSettings settings = business.getBusinessSettings();
-
+        BusinessSettings settings = businessSettingsRepository.findByBusinessId(businessId)
+                .orElseThrow(() -> new ResourceNotFoundException("BusinessSettings", "businessId", businessId));
         return mapper.businessSettingsToBusinessSettingsResponse(settings);
     }
 
@@ -49,9 +50,11 @@ public class BusinessSettingsServiceImpl implements IBusinessSettingsService {
         if (request.slotDurationTime() != null) {
             settings.setSlotDurationTime(request.slotDurationTime());
         }
+        if (request.cancellationWindowHours() != null) {
+            settings.setCancellationWindowHours(request.cancellationWindowHours());
+        }
 
-        businessDomainService.save(business);
-
+        businessSettingsRepository.save(settings);
         return mapper.businessSettingsToBusinessSettingsResponse(settings);
     }
 }
