@@ -1,20 +1,25 @@
 package RandevuApp.domain.appointment.service.impl;
 
 import RandevuApp.domain.appointment.dto.AppointmentResponse;
+import RandevuApp.domain.appointment.dto.CancelAppointmentRequest;
 import RandevuApp.domain.appointment.dto.UserAppointmentFilter;
 import RandevuApp.domain.appointment.dto.UserCreateAppointmentRequest;
 import RandevuApp.domain.appointment.mapper.AppointmentMapper;
 import RandevuApp.domain.appointment.model.Appointment;
+import RandevuApp.domain.appointment.model.CancelledByType;
 import RandevuApp.domain.appointment.service.AppointmentBookingService;
 import RandevuApp.domain.appointment.service.IAppointmentDomainService;
 import RandevuApp.domain.appointment.service.IUserAppointmentService;
 import RandevuApp.domain.appointment.service.params.AppointmentFindCriteria;
 import RandevuApp.exceptions.client.OwnerMismatchException;
+import RandevuApp.exceptions.client.ConflictException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -51,6 +56,29 @@ public class UserAppointmentServiceImpl implements IUserAppointmentService {
                 .endDate(filter.endDate())
                 .build();
         return domainService.findAppointmentByCriteria(criteria, pageable).map(appointmentMapper::mapToResponse);
+    }
+
+    @Override
+    public AppointmentResponse cancelMyAppointment(Long currentUserId, Long appointmentId, CancelAppointmentRequest request) {
+        Appointment appointment = loadOwned(currentUserId, appointmentId);
+
+        Integer windowHours = appointment.getBusiness() != null
+                && appointment.getBusiness().getBusinessSettings() != null
+                ? appointment.getBusiness().getBusinessSettings().getCancellationWindowHours()
+                : null;
+
+        if (windowHours != null && LocalDateTime.now().plusHours(windowHours).isAfter(appointment.getStartTime())) {
+            throw new ConflictException("Bu randevu için iptal penceresi sona ermiştir.");
+        }
+
+        domainService.cancel(
+                appointment,
+                currentUserId,
+                CancelledByType.CUSTOMER,
+                request.reason(),
+                request.note()
+        );
+        return appointmentMapper.mapToResponse(appointment);
     }
 
     private Appointment loadOwned(Long userId, Long appointmentId) {

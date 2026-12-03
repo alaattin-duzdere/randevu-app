@@ -22,5 +22,6 @@ public class BusinessProperties {
         private int slotDurationTime = 30;
         private LocalTime openingTime = LocalTime.parse("09:00");
         private LocalTime closingTime = LocalTime.parse("18:00");
+        private int cancellationWindowHours = 24;
     }
 }

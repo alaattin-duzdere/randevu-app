@@ -3,7 +3,6 @@ package RandevuApp.domain.business.model;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
-import java.time.LocalTime;
 
 @Entity
 @Table(name = "business_settings")
@@ -14,7 +13,11 @@ public class BusinessSettings {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "slot_duration_time")
     private Integer slotDurationTime;
+
+    @Column(name = "cancellation_window_hours", nullable = false)
+    private Integer cancellationWindowHours = 24;
 
     // Business ile geri ilişki (Opsiyonel ama önerilir)
     @OneToOne(mappedBy = "businessSettings")

@@ -1,13 +1,25 @@
 package RandevuApp.domain.appointment.mapper;
 
+import RandevuApp.domain.appointment.dto.AppointmentCancellationResponse;
 import RandevuApp.domain.appointment.dto.AppointmentResponse;
 import RandevuApp.domain.appointment.model.Appointment;
+import RandevuApp.domain.appointment.model.AppointmentCancellation;
 import org.springframework.stereotype.Component;
 
 @Component
 public class AppointmentMapper {
 
     public AppointmentResponse mapToResponse(Appointment appointment) {
+        AppointmentCancellation cancellation = appointment.getCancellation();
+        AppointmentCancellationResponse cancellationResponse = cancellation == null ? null
+                : new AppointmentCancellationResponse(
+                cancellation.getCancelledAt(),
+                cancellation.getCancelledByType(),
+                cancellation.getCancelledByUserId(),
+                cancellation.getCancellationReason(),
+                cancellation.getCancellationNote()
+        );
+
         return new AppointmentResponse(
                 appointment.getId(),
                 appointment.getStartTime(),
@@ -22,7 +34,8 @@ public class AppointmentMapper {
                 appointment.getService() != null ? appointment.getService().getName() : null,
                 appointment.getCustomerName(),
                 appointment.getCustomerLastName(),
-                appointment.getCustomerPhone()
+                appointment.getCustomerPhone(),
+                cancellationResponse
         );
     }
 }
