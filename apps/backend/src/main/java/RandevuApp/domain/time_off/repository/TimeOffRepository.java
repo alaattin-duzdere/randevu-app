@@ -1,4 +1,3 @@
-
 package RandevuApp.domain.time_off.repository;
 
 import RandevuApp.domain.time_off.model.TimeOff;
@@ -29,9 +28,14 @@ public interface TimeOffRepository extends JpaRepository<TimeOff, Long> {
                                      @Param("excludeTimeOffId") Long excludeTimeOffId);
 
     // 2. BELİRLİ TARİH ARALIĞINDAKİ İZİNLERİ GETİRME (Takvim için)
-    @Query("SELECT t FROM TimeOff t WHERE t.staff.id = :staffId " +
-            "AND t.startTime < :endDate AND t.endTime > :startDate " +
-            "ORDER BY t.startTime ASC")
+    // Çakışma olaylarında sadece sınırda biten kayıtlar değil, aralığı kesen kayıtlar da gelir.
+    @Query("""
+           SELECT t FROM TimeOff t
+           WHERE t.staff.id = :staffId
+           AND t.startTime < :endDate
+           AND t.endTime > :startDate
+           ORDER BY t.startTime ASC
+           """)
     List<TimeOff> findOverlappingWithRange(@Param("staffId") Long staffId,
                                            @Param("startDate") LocalDateTime startDate,
                                            @Param("endDate") LocalDateTime endDate);
