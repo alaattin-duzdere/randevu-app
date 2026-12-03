@@ -2,11 +2,13 @@ package RandevuApp.domain.appointment.service.impl;
 
 import RandevuApp.domain.appointment.dto.AppointmentResponse;
 import RandevuApp.domain.appointment.dto.BusinessAppointmentFilter;
+import RandevuApp.domain.appointment.dto.CancelAppointmentRequest;
 import RandevuApp.domain.appointment.dto.RescheduleAppointmentRequest;
 import RandevuApp.domain.appointment.availability.service.IAvailabilityDomainService;
 import RandevuApp.domain.appointment.mapper.AppointmentMapper;
 import RandevuApp.domain.appointment.model.Appointment;
 import RandevuApp.domain.appointment.model.AppointmentStatus;
+import RandevuApp.domain.appointment.model.CancelledByType;
 import RandevuApp.domain.appointment.service.IAppointmentDomainService;
 import RandevuApp.domain.appointment.service.IBusinessOwnerAppointmentService;
 import RandevuApp.domain.appointment.service.params.AppointmentFindCriteria;
@@ -71,6 +73,19 @@ public class BusinessOwnerAppointmentServiceImpl implements IBusinessOwnerAppoin
     public AppointmentResponse updateStatus(Long businessId, Long appointmentId, AppointmentStatus newStatus) {
         Appointment appointment = loadForBusiness(businessId, appointmentId);
         appointmentDomainService.transitionStatus(appointment, newStatus);
+        return appointmentMapper.mapToResponse(appointment);
+    }
+
+    @Override
+    public AppointmentResponse cancel(Long ownerUserId, Long businessId, Long appointmentId, CancelAppointmentRequest request) {
+        Appointment appointment = loadForBusiness(businessId, appointmentId);
+        appointmentDomainService.cancel(
+                appointment,
+                ownerUserId,
+                CancelledByType.BUSINESS_OWNER,
+                request.reason(),
+                request.note()
+        );
         return appointmentMapper.mapToResponse(appointment);
     }
 
