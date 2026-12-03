@@ -60,8 +60,6 @@ public class BusinessMapper {
         Long businessId = businessSettings.getBusiness() != null ? businessSettings.getBusiness().getId() : null;
         return new BusinessSettingsResponse(
                 businessSettings.getSlotDurationTime(),
-                null,
-                null,
                 businessId
         );
     }
