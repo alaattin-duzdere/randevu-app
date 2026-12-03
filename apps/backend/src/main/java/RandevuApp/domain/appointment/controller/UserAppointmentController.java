@@ -1,6 +1,7 @@
 package RandevuApp.domain.appointment.controller;
 
 import RandevuApp.domain.appointment.dto.AppointmentResponse;
+import RandevuApp.domain.appointment.dto.CancelAppointmentRequest;
 import RandevuApp.domain.appointment.dto.UserAppointmentFilter;
 import RandevuApp.domain.appointment.dto.UserCreateAppointmentRequest;
 import RandevuApp.domain.appointment.service.IUserAppointmentService;
@@ -41,5 +42,13 @@ public class UserAppointmentController {
             @PageableDefault(size = 10, sort = "startTime") Pageable pageable) {
         Long currentUserId = SecurityUtils.getCurrentUserId();
         return userAppointmentService.getMyAppointments(currentUserId, filter, pageable);
+    }
+
+    @PatchMapping("/{appointmentId}/cancel")
+    public AppointmentResponse cancelMyAppointment(
+            @PathVariable Long appointmentId,
+            @Valid @RequestBody CancelAppointmentRequest request) {
+        return userAppointmentService.cancelMyAppointment(
+                SecurityUtils.getCurrentUserId(), appointmentId, request);
     }
 }
