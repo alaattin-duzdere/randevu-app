@@ -31,6 +31,10 @@ public class Appointment extends BaseEntity {
     @Column(name = "appointment_status")
     private AppointmentStatus appointmentStatus;
 
+    @OneToOne(mappedBy = "appointment", cascade = CascadeType.ALL,
+            fetch = FetchType.LAZY, optional = true, orphanRemoval = true)
+    private AppointmentCancellation cancellation;
+
     // Relations
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")

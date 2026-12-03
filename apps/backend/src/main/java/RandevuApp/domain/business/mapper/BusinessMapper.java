@@ -62,6 +62,7 @@ public class BusinessMapper {
                 businessSettings.getSlotDurationTime(),
                 null,
                 null,
+                businessSettings.getCancellationWindowHours(),
                 businessId
         );
     }

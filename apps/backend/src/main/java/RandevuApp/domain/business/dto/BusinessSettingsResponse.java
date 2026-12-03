@@ -6,5 +6,6 @@ public record BusinessSettingsResponse(
         Integer slotDurationTime,
         LocalTime openingTime,
         LocalTime closingTime,
+        Integer cancellationWindowHours,
         Long businessId
 ) {}

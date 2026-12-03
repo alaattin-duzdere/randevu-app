@@ -2,10 +2,12 @@ package RandevuApp.domain.appointment.controller;
 
 import RandevuApp.domain.appointment.dto.AppointmentResponse;
 import RandevuApp.domain.appointment.dto.BusinessAppointmentFilter;
+import RandevuApp.domain.appointment.dto.CancelAppointmentRequest;
 import RandevuApp.domain.appointment.dto.RescheduleAppointmentRequest;
 import RandevuApp.domain.appointment.dto.UpdateAppointmentStatusRequest;
 import RandevuApp.domain.appointment.model.AppointmentStatus;
 import RandevuApp.domain.appointment.service.IBusinessOwnerAppointmentService;
+import RandevuApp.utils.SecurityUtils;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -71,8 +73,10 @@ public class BusinessOwnerAppointmentController {
     @PatchMapping("/{appointmentId}/cancel")
     public AppointmentResponse cancelAppointment(
             @PathVariable Long businessId,
-            @PathVariable Long appointmentId) {
-        return businessOwnerAppointmentService.updateStatus(businessId, appointmentId, AppointmentStatus.CANCELLED);
+            @PathVariable Long appointmentId,
+            @Valid @RequestBody CancelAppointmentRequest request) {
+        return businessOwnerAppointmentService.cancel(
+                SecurityUtils.getCurrentUserId(), businessId, appointmentId, request);
     }
 
     @PatchMapping("/{appointmentId}/complete")

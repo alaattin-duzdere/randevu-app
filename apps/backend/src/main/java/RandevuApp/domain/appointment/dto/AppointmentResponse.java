@@ -1,10 +1,12 @@
 package RandevuApp.domain.appointment.dto;
 
 import RandevuApp.domain.appointment.model.AppointmentStatus;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public record AppointmentResponse(
         Long id,
         LocalDateTime startTime,
@@ -19,6 +21,7 @@ public record AppointmentResponse(
         String serviceName,
         String customerName,
         String customerLastName,
-        String customerPhone
+        String customerPhone,
+        AppointmentCancellationResponse cancellation
 ) {
 }
