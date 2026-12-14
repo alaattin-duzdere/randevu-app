@@ -43,8 +43,9 @@ public class BusinessSettingsServiceImpl implements IBusinessSettingsService {
 
     @Override
     @Transactional
-    public BusinessSettingsResponse updateSettings(Long businessId, UpdateBusinessSettingsRequest request) {
+    public BusinessSettingsResponse updateSettings(Long businessId, UpdateBusinessSettingsRequest request, Long ownerId) {
         Business business = businessDomainService.getById(businessId);
+        businessDomainService.validateBusinessOwner(business, ownerId);
         BusinessSettings settings = business.getBusinessSettings();
 
         if (request.slotDurationTime() != null) {

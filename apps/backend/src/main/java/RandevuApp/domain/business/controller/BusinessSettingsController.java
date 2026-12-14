@@ -3,6 +3,7 @@ package RandevuApp.domain.business.controller;
 import RandevuApp.domain.business.dto.BusinessSettingsResponse;
 import RandevuApp.domain.business.dto.UpdateBusinessSettingsRequest;
 import RandevuApp.domain.business.service.IBusinessSettingsService;
+import RandevuApp.utils.SecurityUtils;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -23,6 +24,7 @@ public class BusinessSettingsController {
     public BusinessSettingsResponse updateSettings(
             @PathVariable Long businessId,
             @Valid @RequestBody UpdateBusinessSettingsRequest request) {
-        return businessSettingsService.updateSettings(businessId, request);
+        Long ownerId = SecurityUtils.getCurrentUserId();
+        return businessSettingsService.updateSettings(businessId, request, ownerId);
     }
 }

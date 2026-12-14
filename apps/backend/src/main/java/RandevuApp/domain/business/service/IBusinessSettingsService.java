@@ -10,5 +10,5 @@ public interface IBusinessSettingsService {
 
     BusinessSettingsResponse getSettingsByBusinessId(Long businessId);
 
-    BusinessSettingsResponse updateSettings(Long businessId, UpdateBusinessSettingsRequest request);
+    BusinessSettingsResponse updateSettings(Long businessId, UpdateBusinessSettingsRequest request, Long ownerId);
 }
