@@ -1,5 +1,6 @@
 package RandevuApp.domain.service_catalog.service.impl;
 
+import RandevuApp.commons.util.CurrencyCodeUtil;
 import RandevuApp.domain.service_catalog.dto.CreateServiceCatalogRequest;
 import RandevuApp.domain.service_catalog.dto.ServiceCatalogResponse;
 import RandevuApp.domain.service_catalog.dto.UpdateServiceCatalogRequest;
@@ -35,7 +36,8 @@ public class ServiceCatalogServiceImpl implements IServiceCatalogService {
                 request.name(),
                 request.description(),
                 request.durationInMinutes(),
-                request.price()
+                request.price(),
+                request.currency()
         );
         ServiceCatalog catalog = catalogDomainService.createEntity(params);
 
@@ -65,6 +67,7 @@ public class ServiceCatalogServiceImpl implements IServiceCatalogService {
                 request.description(),
                 request.durationInMinutes(),
                 request.price(),
+                request.currency(),
                 request.active()
         );
         ServiceCatalog updatedCatalog = catalogDomainService.performUpdate(catalog, params);
@@ -81,11 +84,6 @@ public class ServiceCatalogServiceImpl implements IServiceCatalogService {
         log.info("Hizmet kataloğu siliniyor. ID: {}", catalogId);
 
         ServiceCatalog catalog = catalogDomainService.getById(catalogId);
-
-        // TODO: Eğer bu katalogdan kopyalanan ServiceOffering'lerin referansını
-        // tutuyorsan (ilişkisel bir durum varsa) burada kontrol etmen gerekebilir.
-        // Ancak şu anki yapımızda (Klonlama/Clone mantığı) aralarında kopmaz bir bağ yok,
-        // o yüzden güvenle silebiliriz.
 
         catalogDomainService.delete(catalog);
     }
@@ -108,6 +106,7 @@ public class ServiceCatalogServiceImpl implements IServiceCatalogService {
                 .description(catalog.getDescription())
                 .durationInMinutes(catalog.getDurationInMinutes())
                 .price(catalog.getPrice())
+                .currency(CurrencyCodeUtil.normalizeOrDefault(catalog.getCurrency()))
                 .active(catalog.isActive())
                 .build();
     }

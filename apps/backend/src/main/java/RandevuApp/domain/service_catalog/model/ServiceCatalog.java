@@ -1,6 +1,7 @@
 package RandevuApp.domain.service_catalog.model;
 
 import RandevuApp.commons.model.BaseEntity;
+import RandevuApp.commons.util.CurrencyCodeUtil;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -29,6 +30,11 @@ public class ServiceCatalog extends BaseEntity {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal price;
 
+    @Column(name = "currency", nullable = false, length = 3, columnDefinition = "varchar(3) default 'TRY'")
+    @Builder.Default
+    private String currency = CurrencyCodeUtil.DEFAULT_CURRENCY;
+
     @Column(nullable = false)
+    @Builder.Default
     private boolean active = true;
 }
