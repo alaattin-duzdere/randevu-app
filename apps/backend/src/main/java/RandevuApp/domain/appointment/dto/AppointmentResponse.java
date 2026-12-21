@@ -12,6 +12,7 @@ public record AppointmentResponse(
         LocalDateTime startTime,
         LocalDateTime endTime,
         BigDecimal price,
+        String currency,
         AppointmentStatus appointmentStatus,
         Long businessId,
         String businessName,
