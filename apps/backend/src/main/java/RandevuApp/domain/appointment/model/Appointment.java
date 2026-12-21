@@ -1,18 +1,21 @@
 package RandevuApp.domain.appointment.model;
 
 import RandevuApp.commons.model.BaseEntity;
+import RandevuApp.commons.util.CurrencyCodeUtil;
 import RandevuApp.domain.business.model.Business;
 import RandevuApp.domain.service_offering.model.ServiceOffering;
 import RandevuApp.domain.staff.model.Staff;
 import RandevuApp.domain.user.model.User;
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
 @Data
+@EqualsAndHashCode(callSuper = true)
 public class Appointment extends BaseEntity {
 
     @Column(name = "start_time", nullable = false)
@@ -26,6 +29,9 @@ public class Appointment extends BaseEntity {
 
     @Column(name = "price", nullable = false, precision = 10, scale = 2)
     private BigDecimal price;
+
+    @Column(name = "currency", nullable = false, length = 3, columnDefinition = "varchar(3) default 'TRY'")
+    private String currency = CurrencyCodeUtil.DEFAULT_CURRENCY;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "appointment_status")

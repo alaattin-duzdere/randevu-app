@@ -1,5 +1,6 @@
 package RandevuApp.domain.service_catalog.service.impl;
 
+import RandevuApp.commons.util.CurrencyCodeUtil;
 import RandevuApp.domain.service_catalog.model.ServiceCatalog;
 import RandevuApp.domain.service_catalog.repository.ServiceCatalogRepository;
 import RandevuApp.domain.service_catalog.service.IServiceCatalogDomainService;
@@ -27,6 +28,7 @@ public class ServiceCatalogDomainServiceImpl implements IServiceCatalogDomainSer
                 .description(params.description())
                 .durationInMinutes(params.duration())
                 .price(params.price())
+                .currency(CurrencyCodeUtil.normalizeOrDefault(params.currency()))
                 .active(true)
                 .build();
     }
@@ -53,6 +55,9 @@ public class ServiceCatalogDomainServiceImpl implements IServiceCatalogDomainSer
         }
         if (params.price() != null) {
             catalog.setPrice(params.price());
+        }
+        if (params.currency() != null) {
+            catalog.setCurrency(CurrencyCodeUtil.normalizeOrDefault(params.currency()));
         }
         if (params.active() != null) {
             catalog.setActive(params.active());

@@ -1,5 +1,6 @@
 package RandevuApp.domain.service_offering.service.impl;
 
+import RandevuApp.commons.util.CurrencyCodeUtil;
 import RandevuApp.domain.business.model.Business;
 import RandevuApp.domain.service_catalog.model.ServiceCatalog;
 import RandevuApp.domain.service_offering.model.ServiceOffering;
@@ -29,17 +30,20 @@ public class ServiceOfferingDomainServiceImpl implements IServiceOfferingDomainS
                 .description(params.description())
                 .durationInMinutes(params.duration())
                 .price(params.price())
+                .currency(CurrencyCodeUtil.normalizeOrDefault(params.currency()))
                 .active(true)
                 .business(business)
                 .build();
     }
 
+    @Override
     public ServiceOffering cloneFromCatalog(ServiceCatalog catalog, Business business) {
         return ServiceOffering.builder()
                 .name(catalog.getName())
                 .description(catalog.getDescription())
                 .durationInMinutes(catalog.getDurationInMinutes())
                 .price(catalog.getPrice())
+                .currency(CurrencyCodeUtil.normalizeOrDefault(catalog.getCurrency()))
                 .catalogId(catalog.getId())
                 .active(true)
                 .business(business)
@@ -69,6 +73,9 @@ public class ServiceOfferingDomainServiceImpl implements IServiceOfferingDomainS
         }
         if (params.price() != null) {
             serviceOffering.setPrice(params.price());
+        }
+        if (params.currency() != null) {
+            serviceOffering.setCurrency(CurrencyCodeUtil.normalizeOrDefault(params.currency()));
         }
         if (params.active() != null) {
             serviceOffering.setActive(params.active());

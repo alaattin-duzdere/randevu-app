@@ -1,5 +1,6 @@
 package RandevuApp.domain.service_offering.service.impl;
 
+import RandevuApp.commons.util.CurrencyCodeUtil;
 import RandevuApp.domain.business.model.Business;
 import RandevuApp.domain.business.service.IBusinessDomainService;
 import RandevuApp.domain.service_catalog.model.ServiceCatalog;
@@ -44,6 +45,7 @@ public class ServiceOfferingServiceImpl implements IServiceOfferingService {
                 request.description(),
                 request.durationInMinutes(),
                 request.price(),
+                request.currency(),
                 business
         );
         ServiceOffering serviceOffering = serviceOfferingDomainService.createEntity(params, business);
@@ -66,6 +68,7 @@ public class ServiceOfferingServiceImpl implements IServiceOfferingService {
                         .description(catalog.getDescription())
                         .durationInMinutes(catalog.getDurationInMinutes())
                         .price(catalog.getPrice())
+                        .currency(CurrencyCodeUtil.normalizeOrDefault(catalog.getCurrency()))
                         .active(catalog.isActive())
                         .build())
                 .toList();
@@ -111,6 +114,7 @@ public class ServiceOfferingServiceImpl implements IServiceOfferingService {
                 request.description(),
                 request.durationInMinutes(),
                 request.price(),
+                request.currency(),
                 request.active()
         );
 

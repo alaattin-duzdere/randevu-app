@@ -1,5 +1,6 @@
 package RandevuApp.domain.appointment.mapper;
 
+import RandevuApp.commons.util.CurrencyCodeUtil;
 import RandevuApp.domain.appointment.dto.AppointmentCancellationResponse;
 import RandevuApp.domain.appointment.dto.AppointmentResponse;
 import RandevuApp.domain.appointment.model.Appointment;
@@ -25,6 +26,7 @@ public class AppointmentMapper {
                 appointment.getStartTime(),
                 appointment.getEndTime(),
                 appointment.getPrice(),
+                CurrencyCodeUtil.normalizeOrDefault(appointment.getCurrency()),
                 appointment.getAppointmentStatus(),
                 appointment.getBusiness() != null ? appointment.getBusiness().getId() : null,
                 appointment.getBusiness() != null ? appointment.getBusiness().getName() : null,

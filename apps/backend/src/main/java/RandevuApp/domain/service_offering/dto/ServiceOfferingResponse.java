@@ -12,5 +12,6 @@ public record ServiceOfferingResponse(
         String description,
         Integer durationInMinutes,
         BigDecimal price,
+        String currency,
         boolean active
 ) {}

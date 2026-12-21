@@ -1,6 +1,7 @@
 package RandevuApp.domain.service_offering.model;
 
 import RandevuApp.commons.model.BaseEntity;
+import RandevuApp.commons.util.CurrencyCodeUtil;
 import RandevuApp.domain.business.model.Business;
 import RandevuApp.domain.staff.model.StaffService;
 import jakarta.persistence.*;
@@ -30,10 +31,15 @@ public class ServiceOffering extends BaseEntity {
     @Column(nullable = false)
     private BigDecimal price;
 
+    @Column(name = "currency", nullable = false, length = 3, columnDefinition = "varchar(3) default 'TRY'")
+    @Builder.Default
+    private String currency = CurrencyCodeUtil.DEFAULT_CURRENCY;
+
     @Column(name = "is_active")
+    @Builder.Default
     private boolean active = true;
 
-    @Column(name = "catalog_id",nullable = true)
+    @Column(name = "catalog_id", nullable = true)
     private Long catalogId;
 
     // Bu hizmet hangi işletmeye ait?

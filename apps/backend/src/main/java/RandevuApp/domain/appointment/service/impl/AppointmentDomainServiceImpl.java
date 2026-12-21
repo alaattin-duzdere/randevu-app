@@ -1,5 +1,6 @@
 package RandevuApp.domain.appointment.service.impl;
 
+import RandevuApp.commons.util.CurrencyCodeUtil;
 import RandevuApp.domain.appointment.model.Appointment;
 import RandevuApp.domain.appointment.model.AppointmentStatus;
 import RandevuApp.domain.appointment.model.CancelledByType;
@@ -58,6 +59,7 @@ public class AppointmentDomainServiceImpl implements IAppointmentDomainService {
         appointment.setTimeZone(params.timeZone());
 
         appointment.setPrice(params.service().getPrice());
+        appointment.setCurrency(CurrencyCodeUtil.normalizeOrDefault(params.service().getCurrency()));
 
         appointment.setAppointmentStatus(AppointmentStatus.PENDING); // default status for appointment
 
