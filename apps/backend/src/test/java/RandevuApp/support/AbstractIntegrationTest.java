@@ -33,11 +33,15 @@ public abstract class AbstractIntegrationTest {
     @Autowired
     protected InMemoryTokenBlacklistService tokenBlacklistService;
 
+    @Autowired
+    protected FakeSubscriptionBillingPort fakeBillingPort;
+
     @BeforeEach
     void resetIntegrationTestState() {
         testClock.reset();
         recordingMailSender.clear();
         stubGeocodingPort.reset();
         tokenBlacklistService.clear();
+        fakeBillingPort.reset();
     }
 }

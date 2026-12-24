@@ -9,6 +9,7 @@ import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.support.DefaultMessageSourceResolvable;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -175,6 +176,15 @@ public class GlobalExceptionHandler {
                 "Data integrity violation. This implies a conflict (e.g., duplicate entry)."
         );
         return buildErrorResponse(ErrorCode.ERROR_DATA_INTEGRITY_VIOLATION, body);
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ApiErrorResponse> handleOptimisticLockingFailureException(OptimisticLockingFailureException ex) {
+        ApiErrorResponse body = new ApiErrorResponse(
+                ErrorCode.ERROR_CONFLICT,
+                "Resource was modified concurrently. Please retry with the latest state."
+        );
+        return buildErrorResponse(ErrorCode.ERROR_CONFLICT, body);
     }
 
     // 5. WEB & HTTP INFRASTRUCTURE
