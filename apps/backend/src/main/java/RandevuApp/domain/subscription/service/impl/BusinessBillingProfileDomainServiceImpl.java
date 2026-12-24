@@ -1,6 +1,7 @@
 package RandevuApp.domain.subscription.service.impl;
 
 import RandevuApp.commons.util.ContactFormatUtil;
+import RandevuApp.commons.util.DataNormalizationUtil;
 import RandevuApp.domain.business.model.Business;
 import RandevuApp.domain.subscription.model.BusinessBillingProfile;
 import RandevuApp.domain.subscription.model.TaxpayerType;
@@ -13,14 +14,9 @@ import RandevuApp.exceptions.client.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.Locale;
-import java.util.Set;
-
 @Service
 @RequiredArgsConstructor
 public class BusinessBillingProfileDomainServiceImpl implements IBusinessBillingProfileDomainService {
-
-    private static final Set<String> ISO_COUNTRY_CODES = Set.of(Locale.getISOCountries());
 
     private final BusinessBillingProfileRepository billingProfileRepository;
 
@@ -50,7 +46,7 @@ public class BusinessBillingProfileDomainServiceImpl implements IBusinessBilling
         String billingAddress = normalizeRequiredText(params.billingAddress(), "Billing address", 500);
         String city = normalizeRequiredText(params.city(), "City", 100);
         String district = normalizeRequiredText(params.district(), "District", 100);
-        String countryCode = normalizeCountryCode(params.countryCode());
+        String countryCode = DataNormalizationUtil.normalizeCountryCodeOrDefault(params.countryCode());
         String invoicingEmail = normalizeEmail(params.invoicingEmail());
         boolean eInvoiceRegistered = Boolean.TRUE.equals(params.eInvoiceRegistered());
 
@@ -96,24 +92,11 @@ public class BusinessBillingProfileDomainServiceImpl implements IBusinessBilling
         return trimmed;
     }
 
-    private String normalizeCountryCode(String rawCountryCode) {
-        if (rawCountryCode == null || rawCountryCode.isBlank()) {
-            return BusinessBillingProfile.DEFAULT_COUNTRY_CODE;
-        }
-        String normalized = rawCountryCode.trim().toUpperCase(Locale.ROOT);
-        if (!ISO_COUNTRY_CODES.contains(normalized)) {
-            throw new InvalidInputException(
-                    "Invalid country code: '" + rawCountryCode + "'. Expected a 2-letter ISO 3166-1 alpha-2 code (e.g., TR)."
-            );
-        }
-        return normalized;
-    }
-
     private String normalizeEmail(String rawEmail) {
         if (rawEmail == null || rawEmail.isBlank()) {
             throw new InvalidInputException("Invoicing email is required.");
         }
-        String normalized = rawEmail.trim().toLowerCase(Locale.ROOT);
+        String normalized = DataNormalizationUtil.normalizeEmail(rawEmail);
         if (normalized.length() > 255 || !ContactFormatUtil.isEmail(normalized)) {
             throw new InvalidInputException("Invoicing email must be a valid email address.");
         }
