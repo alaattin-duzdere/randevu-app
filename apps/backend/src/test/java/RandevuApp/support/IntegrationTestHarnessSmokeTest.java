@@ -20,20 +20,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class IntegrationTestHarnessSmokeTest extends AbstractIntegrationTest {
 
-    @Autowired
-    private Clock clock;
+    private final Clock clock;
+    private final JavaMailSender mailSender;
+    private final IGeocodingPort geocodingPort;
+    private final TokenBlacklistService blacklistService;
 
     @Autowired
-    private JavaMailSender mailSender;
-
-    @Autowired
-    private IGeocodingPort geocodingPort;
-
-    @Autowired
-    private TokenBlacklistService blacklistService;
+    IntegrationTestHarnessSmokeTest(
+            Clock clock,
+            JavaMailSender mailSender,
+            IGeocodingPort geocodingPort,
+            TokenBlacklistService blacklistService
+    ) {
+        this.clock = clock;
+        this.mailSender = mailSender;
+        this.geocodingPort = geocodingPort;
+        this.blacklistService = blacklistService;
+    }
 
     @Test
-    void connectsToEphemeralPostgresAndCreatesSchema() {
+    void connectsToEphemeralPostgresCreatesSchemaAndAppliesPartialIndexes() {
         Integer probe = jdbcTemplate.queryForObject("SELECT 1", Integer.class);
         String databaseName = jdbcTemplate.queryForObject("SELECT current_database()", String.class);
         String version = jdbcTemplate.queryForObject("SELECT version()", String.class);
@@ -41,11 +47,16 @@ class IntegrationTestHarnessSmokeTest extends AbstractIntegrationTest {
                 "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users')",
                 Boolean.class
         );
+        Boolean verifiedEmailPartialIndexExists = jdbcTemplate.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'idx_users_verified_email')",
+                Boolean.class
+        );
 
         assertThat(probe).isEqualTo(1);
         assertThat(databaseName).isEqualTo("randevu_test");
         assertThat(version).containsIgnoringCase("PostgreSQL 17");
         assertThat(usersTableExists).isTrue();
+        assertThat(verifiedEmailPartialIndexExists).isTrue();
     }
 
     @Test

@@ -14,6 +14,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class TimeConfigTest {
 
+    private static final Instant FIXED_INSTANT = Instant.parse("2026-06-15T12:00:00Z");
+
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
             .withUserConfiguration(TimeConfig.class);
 
@@ -33,14 +35,12 @@ class TimeConfigTest {
 
     @Test
     void allowsOverridingClockWithDeterministicTestBean() {
-        Instant fixedInstant = Instant.parse("2026-06-15T12:00:00Z");
-
         contextRunner
                 .withUserConfiguration(FixedClockOverrideConfig.class)
                 .run(context -> {
                     Clock clock = context.getBean(Clock.class);
                     assertThat(clock.getZone()).isEqualTo(ZoneOffset.UTC);
-                    assertThat(clock.instant()).isEqualTo(fixedInstant);
+                    assertThat(clock.instant()).isEqualTo(FIXED_INSTANT);
                 });
     }
 
@@ -49,7 +49,7 @@ class TimeConfigTest {
         @Bean
         @Primary
         Clock testClock() {
-            return Clock.fixed(Instant.parse("2026-06-15T12:00:00Z"), ZoneOffset.UTC);
+            return Clock.fixed(FIXED_INSTANT, ZoneOffset.UTC);
         }
     }
 }

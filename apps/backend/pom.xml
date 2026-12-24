@@ -87,11 +87,6 @@
 			<scope>test</scope>
 		</dependency>
 		<dependency>
-			<groupId>org.testcontainers</groupId>
-			<artifactId>testcontainers-junit-jupiter</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
 			<groupId>com.authcore</groupId>
 			<artifactId>auth-core-spring-boot-starter</artifactId>
 			<version>1.0.0</version>

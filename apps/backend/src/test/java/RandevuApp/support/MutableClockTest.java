@@ -17,10 +17,7 @@ class MutableClockTest {
         MutableClock clock = new MutableClock();
 
         assertThat(clock.getZone()).isEqualTo(ZoneOffset.UTC);
-        Instant before = Instant.now();
-        Instant observed = clock.instant();
-        Instant after = Instant.now();
-        assertThat(observed).isBetween(before.minusSeconds(1), after.plusSeconds(1));
+        assertNearNow(clock);
     }
 
     @Test
@@ -35,10 +32,14 @@ class MutableClockTest {
         assertThat(clock.instant()).isEqualTo(Instant.parse("2026-03-08T10:00:00Z"));
 
         clock.reset();
+        assertNearNow(clock);
+    }
+
+    private static void assertNearNow(Clock clock) {
         Instant before = Instant.now();
-        Instant afterReset = clock.instant();
+        Instant observed = clock.instant();
         Instant after = Instant.now();
-        assertThat(afterReset).isBetween(before.minusSeconds(1), after.plusSeconds(1));
+        assertThat(observed).isBetween(before.minusSeconds(1), after.plusSeconds(1));
     }
 
     @Test
