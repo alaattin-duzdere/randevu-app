@@ -1,14 +1,12 @@
 package RandevuApp.test;
 
-import RandevuApp.domain.appointment.availability.model.TimeSlot;
 import RandevuApp.domain.appointment.availability.service.impl.AvailabilityServiceImpl;
+import RandevuApp.domain.appointment.dto.AvailableSlotsResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequiredArgsConstructor
@@ -17,7 +15,7 @@ public class AppointmentTestController {
     private final AvailabilityServiceImpl availabilityService;
 
     @GetMapping("/test/availability")
-    public List<TimeSlot> getAvailableSlotsForStaff(
+    public AvailableSlotsResponse getAvailableSlotsForStaff(
             @RequestParam Long businessId,
             @RequestParam Long staffId,
             @RequestParam LocalDate date,
@@ -27,7 +25,7 @@ public class AppointmentTestController {
     }
 
     @GetMapping("/test/availability/range")
-    public Map<LocalDate, List<TimeSlot>> getAvailableSlotsForDateRange(
+    public AvailableSlotsResponse getAvailableSlotsForDateRange(
             @RequestParam Long businessId,
             @RequestParam Long staffId,
             @RequestParam LocalDate startDate,
