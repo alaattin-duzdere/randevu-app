@@ -14,8 +14,6 @@ public interface IPlanEntitlementDomainService {
 
     PlanEntitlement applyUpdate(PlanEntitlement entitlement, UpdatePlanEntitlementParams params);
 
-    void validateRemovable(PlanEntitlement entitlement);
-
     PlanEntitlement save(PlanEntitlement entitlement);
 
     void delete(PlanEntitlement entitlement);

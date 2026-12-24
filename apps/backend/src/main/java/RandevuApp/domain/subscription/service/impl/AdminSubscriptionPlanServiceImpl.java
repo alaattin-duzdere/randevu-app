@@ -235,7 +235,6 @@ public class AdminSubscriptionPlanServiceImpl implements IAdminSubscriptionPlanS
     public void removePlanEntitlement(Long planId, Long entitlementId) {
         planDomainService.getById(planId);
         PlanEntitlement entitlement = planEntitlementDomainService.getByIdAndPlanId(entitlementId, planId);
-        planEntitlementDomainService.validateRemovable(entitlement);
         planEntitlementDomainService.delete(entitlement);
     }
 

@@ -4,9 +4,12 @@ import RandevuApp.support.AbstractIntegrationTest;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -159,10 +162,17 @@ class PlanEntitlementIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code", is("E404-RES")));
 
-        // Delete entitlement and verify it can be re-added cleanly
+        // Soft-delete entitlement: row stays in DB with is_deleted = true and same key can be re-added cleanly
         mockMvc.perform(delete("/admin/billing/plans/{planId}/entitlements/{entitlementId}", planId, smsId)
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isNoContent());
+
+        Boolean deletedFlag = jdbcTemplate.queryForObject(
+                "SELECT is_deleted FROM plan_entitlements WHERE id = ?",
+                Boolean.class,
+                smsId
+        );
+        assertThat(deletedFlag).isTrue();
 
         mockMvc.perform(get("/admin/billing/plans/{planId}", planId)
                         .with(user("admin").roles("ADMIN")))
@@ -182,6 +192,21 @@ class PlanEntitlementIntegrationTest extends AbstractIntegrationTest {
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.limitValue", is(50)));
+
+        // Verify PostgreSQL partial unique index exists and rejects duplicate active rows at DB level
+        Integer indexCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM pg_indexes WHERE indexname = 'idx_plan_entitlement_plan_key_active'",
+                Integer.class
+        );
+        assertThat(indexCount).isEqualTo(1);
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                """
+                INSERT INTO plan_entitlements (plan_id, entitlement_key, limit_value, unlimited, enabled, is_deleted, created_at, updated_at)
+                VALUES (?, 'MAX_STAFF', 99, false, true, false, NOW(), NOW())
+                """,
+                planId
+        )).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
@@ -270,6 +295,18 @@ class PlanEntitlementIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$[0].entitlements", hasSize(1)))
                 .andExpect(jsonPath("$[0].entitlements[0].entitlementKey", is("MAX_STAFF")))
                 .andExpect(jsonPath("$[0].entitlements[0].unlimited", is(true)));
+
+        // Public catalog list & detail also reflect the live removal immediately
+        mockMvc.perform(get("/billing/plans"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].entitlements", hasSize(1)))
+                .andExpect(jsonPath("$[0].entitlements[0].entitlementKey", is("MAX_STAFF")))
+                .andExpect(jsonPath("$[0].entitlements[0].unlimited", is(true)));
+
+        mockMvc.perform(get("/billing/plans/{planId}", planId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.entitlements", hasSize(1)))
+                .andExpect(jsonPath("$.entitlements[0].entitlementKey", is("MAX_STAFF")));
 
         // Archive plan -> entitlement mutations are rejected with 409 Conflict
         mockMvc.perform(post("/admin/billing/plans/{planId}/archive", planId)
@@ -366,6 +403,21 @@ class PlanEntitlementIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code", is("E400-GEN")));
 
+        // Contradictory: enabled=false with limitValue != null -> E400-GEN
+        mockMvc.perform(post("/admin/billing/plans/{planId}/entitlements", planId)
+                        .with(user("admin").roles("ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "entitlementKey": "MONTHLY_REMINDER_SMS",
+                                  "limitValue": 25,
+                                  "unlimited": false,
+                                  "enabled": false
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code", is("E400-GEN")));
+
         // Missing limitValue on enabled non-unlimited numeric key -> E400-GEN
         mockMvc.perform(post("/admin/billing/plans/{planId}/entitlements", planId)
                         .with(user("admin").roles("ADMIN"))
@@ -392,6 +444,72 @@ class PlanEntitlementIntegrationTest extends AbstractIntegrationTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code", is("E400-BAD")));
+
+        // PUT validation errors on an existing entitlement
+        MvcResult created = mockMvc.perform(post("/admin/billing/plans/{planId}/entitlements", planId)
+                        .with(user("admin").roles("ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "entitlementKey": "MAX_STAFF",
+                                  "limitValue": 5
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long entitlementId = ((Number) JsonPath.read(created.getResponse().getContentAsString(), "$.id")).longValue();
+
+        mockMvc.perform(put("/admin/billing/plans/{planId}/entitlements/{entitlementId}", planId, entitlementId)
+                        .with(user("admin").roles("ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "limitValue": -2,
+                                  "unlimited": false,
+                                  "enabled": true
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code", is("E400-GEN")));
+
+        mockMvc.perform(put("/admin/billing/plans/{planId}/entitlements/{entitlementId}", planId, entitlementId)
+                        .with(user("admin").roles("ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "limitValue": 10,
+                                  "unlimited": true,
+                                  "enabled": true
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code", is("E400-GEN")));
+
+        mockMvc.perform(put("/admin/billing/plans/{planId}/entitlements/{entitlementId}", planId, entitlementId)
+                        .with(user("admin").roles("ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "limitValue": 10,
+                                  "unlimited": false,
+                                  "enabled": false
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code", is("E400-GEN")));
+
+        mockMvc.perform(put("/admin/billing/plans/{planId}/entitlements/{entitlementId}", planId, entitlementId)
+                        .with(user("admin").roles("ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "limitValue": null,
+                                  "unlimited": false,
+                                  "enabled": true
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code", is("E400-GEN")));
     }
 
     @Test
@@ -460,6 +578,16 @@ class PlanEntitlementIntegrationTest extends AbstractIntegrationTest {
                         .with(user("customer").roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createPayload))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put("/admin/billing/plans/{planId}/entitlements/{entitlementId}", planId, entitlementId)
+                        .with(user("customer").roles("USER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updatePayload))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/admin/billing/plans/{planId}/entitlements/{entitlementId}", planId, entitlementId)
+                        .with(user("customer").roles("USER")))
                 .andExpect(status().isForbidden());
     }
 

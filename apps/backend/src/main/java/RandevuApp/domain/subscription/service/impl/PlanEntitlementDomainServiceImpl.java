@@ -33,9 +33,12 @@ public class PlanEntitlementDomainServiceImpl implements IPlanEntitlementDomainS
             throw new InvalidInputException("Entitlement key is required.");
         }
 
-        boolean unlimited = Boolean.TRUE.equals(params.unlimited());
-        boolean enabled = params.enabled() == null || params.enabled();
-        validateConfiguration(params.entitlementKey(), params.limitValue(), unlimited, enabled);
+        NormalizedEntitlementConfig config = normalizeAndValidate(
+                params.entitlementKey(),
+                params.limitValue(),
+                params.unlimited(),
+                params.enabled()
+        );
 
         if (plan.getId() != null
                 && planEntitlementRepository.existsByPlanIdAndEntitlementKey(plan.getId(), params.entitlementKey())) {
@@ -45,9 +48,9 @@ public class PlanEntitlementDomainServiceImpl implements IPlanEntitlementDomainS
         return PlanEntitlement.builder()
                 .plan(plan)
                 .entitlementKey(params.entitlementKey())
-                .limitValue(params.limitValue())
-                .unlimited(unlimited)
-                .enabled(enabled)
+                .limitValue(config.limitValue())
+                .unlimited(config.unlimited())
+                .enabled(config.enabled())
                 .build();
     }
 
@@ -55,29 +58,29 @@ public class PlanEntitlementDomainServiceImpl implements IPlanEntitlementDomainS
     public PlanEntitlement applyUpdate(PlanEntitlement entitlement, UpdatePlanEntitlementParams params) {
         assertPlanMutable(entitlement.getPlan());
 
-        boolean unlimited = Boolean.TRUE.equals(params.unlimited());
-        boolean enabled = params.enabled() == null || params.enabled();
-        validateConfiguration(entitlement.getEntitlementKey(), params.limitValue(), unlimited, enabled);
+        NormalizedEntitlementConfig config = normalizeAndValidate(
+                entitlement.getEntitlementKey(),
+                params.limitValue(),
+                params.unlimited(),
+                params.enabled()
+        );
 
-        entitlement.setLimitValue(params.limitValue());
-        entitlement.setUnlimited(unlimited);
-        entitlement.setEnabled(enabled);
+        entitlement.setLimitValue(config.limitValue());
+        entitlement.setUnlimited(config.unlimited());
+        entitlement.setEnabled(config.enabled());
         return entitlement;
     }
 
     @Override
-    public void validateRemovable(PlanEntitlement entitlement) {
-        assertPlanMutable(entitlement.getPlan());
-    }
-
-    @Override
     public PlanEntitlement save(PlanEntitlement entitlement) {
-        return planEntitlementRepository.save(entitlement);
+        return planEntitlementRepository.saveAndFlush(entitlement);
     }
 
     @Override
     public void delete(PlanEntitlement entitlement) {
-        planEntitlementRepository.delete(entitlement);
+        assertPlanMutable(entitlement.getPlan());
+        entitlement.setDeleted(true);
+        planEntitlementRepository.saveAndFlush(entitlement);
     }
 
     @Override
@@ -105,41 +108,34 @@ public class PlanEntitlementDomainServiceImpl implements IPlanEntitlementDomainS
         }
     }
 
-    private void validateConfiguration(
+    private NormalizedEntitlementConfig normalizeAndValidate(
             EntitlementKey key,
             Long limitValue,
-            boolean unlimited,
-            boolean enabled
+            Boolean rawUnlimited,
+            Boolean rawEnabled
     ) {
+        boolean unlimited = Boolean.TRUE.equals(rawUnlimited);
+        boolean enabled = rawEnabled == null || rawEnabled;
+
         if (limitValue != null && limitValue < 0) {
             throw new InvalidInputException("Entitlement limitValue must be zero or greater.");
         }
 
         if (!enabled) {
-            if (unlimited) {
-                throw new InvalidInputException("Disabled entitlement cannot be marked as unlimited.");
-            }
-            if (limitValue != null) {
-                throw new InvalidInputException("Disabled entitlement must not specify a limitValue.");
-            }
-            return;
+            assertNoNumericSettings("Disabled", limitValue, unlimited);
+            return new NormalizedEntitlementConfig(null, false, false);
         }
 
         if (key.getValueType() == EntitlementValueType.BOOLEAN) {
-            if (unlimited) {
-                throw new InvalidInputException("Boolean entitlement cannot be marked as unlimited.");
-            }
-            if (limitValue != null) {
-                throw new InvalidInputException("Boolean entitlement must not specify a limitValue.");
-            }
-            return;
+            assertNoNumericSettings("Boolean", limitValue, unlimited);
+            return new NormalizedEntitlementConfig(null, false, true);
         }
 
         if (unlimited) {
             if (limitValue != null) {
                 throw new InvalidInputException("Unlimited entitlement must not specify a limitValue.");
             }
-            return;
+            return new NormalizedEntitlementConfig(null, true, true);
         }
 
         if (limitValue == null) {
@@ -147,5 +143,19 @@ public class PlanEntitlementDomainServiceImpl implements IPlanEntitlementDomainS
                     "Numeric entitlement '" + key.name() + "' requires a limitValue when enabled and not unlimited."
             );
         }
+
+        return new NormalizedEntitlementConfig(limitValue, false, true);
+    }
+
+    private void assertNoNumericSettings(String label, Long limitValue, boolean unlimited) {
+        if (unlimited) {
+            throw new InvalidInputException(label + " entitlement cannot be marked as unlimited.");
+        }
+        if (limitValue != null) {
+            throw new InvalidInputException(label + " entitlement must not specify a limitValue.");
+        }
+    }
+
+    private record NormalizedEntitlementConfig(Long limitValue, boolean unlimited, boolean enabled) {
     }
 }

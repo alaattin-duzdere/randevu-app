@@ -19,6 +19,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -154,8 +155,25 @@ class PlanEntitlementDomainServiceTest {
                 new UpdatePlanEntitlementParams(10L, false, true)
         )).isInstanceOf(ConflictException.class);
 
-        assertThatThrownBy(() -> planEntitlementDomainService.validateRemovable(existing))
+        assertThatThrownBy(() -> planEntitlementDomainService.delete(existing))
                 .isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void softDeletesEntitlementOnPublishedPlan() {
+        SubscriptionPlan publishedPlan = planWithStatus(14L, SubscriptionPlanStatus.PUBLISHED);
+        PlanEntitlement existing = PlanEntitlement.builder()
+                .plan(publishedPlan)
+                .entitlementKey(EntitlementKey.MONTHLY_REMINDER_SMS)
+                .limitValue(100L)
+                .unlimited(false)
+                .enabled(true)
+                .build();
+
+        planEntitlementDomainService.delete(existing);
+
+        assertThat(existing.isDeleted()).isTrue();
+        verify(planEntitlementRepository).saveAndFlush(existing);
     }
 
     private SubscriptionPlan planWithStatus(Long id, SubscriptionPlanStatus status) {
