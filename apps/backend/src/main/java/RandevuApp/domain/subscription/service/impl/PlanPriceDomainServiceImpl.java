@@ -108,6 +108,12 @@ public class PlanPriceDomainServiceImpl implements IPlanPriceDomainService {
     }
 
     @Override
+    public PlanPrice getById(Long priceId) {
+        return planPriceRepository.findByIdWithPlan(priceId)
+                .orElseThrow(() -> new ResourceNotFoundException("PlanPrice", "id", priceId));
+    }
+
+    @Override
     public PlanPrice getByIdAndPlanId(Long priceId, Long planId) {
         return planPriceRepository.findByIdAndPlanId(priceId, planId)
                 .orElseThrow(() -> new ResourceNotFoundException("PlanPrice", "id", priceId));

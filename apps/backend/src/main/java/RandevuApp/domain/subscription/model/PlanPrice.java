@@ -58,4 +58,12 @@ public class PlanPrice extends BaseEntity {
     public boolean isPaid() {
         return amount != null && amount.compareTo(BigDecimal.ZERO) > 0;
     }
+
+    public boolean requiresUpfrontPayment() {
+        if (!isPaid()) {
+            return false;
+        }
+        boolean isCardlessTrial = trialDays != null && trialDays > 0 && !trialRequiresPaymentMethod;
+        return !isCardlessTrial;
+    }
 }

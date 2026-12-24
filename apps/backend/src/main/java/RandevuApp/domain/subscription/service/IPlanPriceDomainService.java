@@ -18,6 +18,8 @@ public interface IPlanPriceDomainService {
 
     PlanPrice save(PlanPrice price);
 
+    PlanPrice getById(Long priceId);
+
     PlanPrice getByIdAndPlanId(Long priceId, Long planId);
 
     List<PlanPrice> findAllByPlanId(Long planId);
