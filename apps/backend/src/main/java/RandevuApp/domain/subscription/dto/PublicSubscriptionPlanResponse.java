@@ -11,6 +11,7 @@ public record PublicSubscriptionPlanResponse(
         String description,
         SubscriptionPlanStatus status,
         Integer displayOrder,
-        List<PublicPlanPriceResponse> prices
+        List<PublicPlanPriceResponse> prices,
+        List<PublicPlanEntitlementResponse> entitlements
 ) {
 }

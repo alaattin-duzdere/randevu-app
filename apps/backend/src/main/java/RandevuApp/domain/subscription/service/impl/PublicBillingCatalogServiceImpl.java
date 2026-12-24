@@ -2,9 +2,11 @@ package RandevuApp.domain.subscription.service.impl;
 
 import RandevuApp.domain.subscription.dto.PublicSubscriptionPlanResponse;
 import RandevuApp.domain.subscription.mapper.SubscriptionPlanMapper;
+import RandevuApp.domain.subscription.model.PlanEntitlement;
 import RandevuApp.domain.subscription.model.PlanPrice;
 import RandevuApp.domain.subscription.model.SubscriptionPlan;
 import RandevuApp.domain.subscription.model.SubscriptionPlanStatus;
+import RandevuApp.domain.subscription.service.IPlanEntitlementDomainService;
 import RandevuApp.domain.subscription.service.IPlanPriceDomainService;
 import RandevuApp.domain.subscription.service.IPublicBillingCatalogService;
 import RandevuApp.domain.subscription.service.ISubscriptionPlanDomainService;
@@ -24,6 +26,7 @@ public class PublicBillingCatalogServiceImpl implements IPublicBillingCatalogSer
 
     private final ISubscriptionPlanDomainService planDomainService;
     private final IPlanPriceDomainService planPriceDomainService;
+    private final IPlanEntitlementDomainService planEntitlementDomainService;
     private final SubscriptionPlanMapper mapper;
 
     @Override
@@ -33,12 +36,15 @@ public class PublicBillingCatalogServiceImpl implements IPublicBillingCatalogSer
         List<Long> planIds = plans.stream().map(SubscriptionPlan::getId).toList();
         Map<Long, List<PlanPrice>> activePricesByPlanId = planPriceDomainService.findActiveByPlanIds(planIds).stream()
                 .collect(Collectors.groupingBy(price -> price.getPlan().getId()));
+        Map<Long, List<PlanEntitlement>> entitlementsByPlanId = planEntitlementDomainService.findAllByPlanIds(planIds).stream()
+                .collect(Collectors.groupingBy(entitlement -> entitlement.getPlan().getId()));
 
         return plans.stream()
                 .filter(plan -> !activePricesByPlanId.getOrDefault(plan.getId(), Collections.emptyList()).isEmpty())
                 .map(plan -> mapper.toPublicResponse(
                         plan,
-                        activePricesByPlanId.get(plan.getId())
+                        activePricesByPlanId.get(plan.getId()),
+                        entitlementsByPlanId.getOrDefault(plan.getId(), Collections.emptyList())
                 ))
                 .toList();
     }
@@ -54,7 +60,8 @@ public class PublicBillingCatalogServiceImpl implements IPublicBillingCatalogSer
         List<PlanPrice> prices = plan.getStatus() == SubscriptionPlanStatus.PUBLISHED
                 ? planPriceDomainService.findActiveByPlanId(plan.getId())
                 : planPriceDomainService.findAllByPlanId(plan.getId());
+        List<PlanEntitlement> entitlements = planEntitlementDomainService.findAllByPlanId(plan.getId());
 
-        return mapper.toPublicResponse(plan, prices);
+        return mapper.toPublicResponse(plan, prices, entitlements);
     }
 }

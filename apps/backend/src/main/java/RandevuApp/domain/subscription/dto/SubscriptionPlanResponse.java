@@ -14,6 +14,7 @@ public record SubscriptionPlanResponse(
         Integer displayOrder,
         boolean isPublic,
         List<PlanPriceResponse> prices,
+        List<PlanEntitlementResponse> entitlements,
         Instant createdAt,
         Instant updatedAt
 ) {

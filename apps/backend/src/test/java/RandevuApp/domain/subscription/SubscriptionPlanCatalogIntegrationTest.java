@@ -23,6 +23,7 @@ class SubscriptionPlanCatalogIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void cleanCatalogTables() {
+        jdbcTemplate.execute("DELETE FROM plan_entitlements");
         jdbcTemplate.execute("DELETE FROM plan_price_provider_mappings");
         jdbcTemplate.execute("DELETE FROM plan_prices");
         jdbcTemplate.execute("DELETE FROM subscription_plans");

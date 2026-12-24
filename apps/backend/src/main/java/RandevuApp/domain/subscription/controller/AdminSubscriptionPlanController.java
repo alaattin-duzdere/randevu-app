@@ -1,9 +1,12 @@
 package RandevuApp.domain.subscription.controller;
 
+import RandevuApp.domain.subscription.dto.CreatePlanEntitlementRequest;
 import RandevuApp.domain.subscription.dto.CreatePlanPriceRequest;
 import RandevuApp.domain.subscription.dto.CreateSubscriptionPlanRequest;
+import RandevuApp.domain.subscription.dto.PlanEntitlementResponse;
 import RandevuApp.domain.subscription.dto.PlanPriceResponse;
 import RandevuApp.domain.subscription.dto.SubscriptionPlanResponse;
+import RandevuApp.domain.subscription.dto.UpdatePlanEntitlementRequest;
 import RandevuApp.domain.subscription.dto.UpdatePlanPriceRequest;
 import RandevuApp.domain.subscription.dto.UpdateSubscriptionPlanRequest;
 import RandevuApp.domain.subscription.model.SubscriptionPlanStatus;
@@ -12,6 +15,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -92,5 +96,32 @@ public class AdminSubscriptionPlanController {
             @PathVariable Long priceId
     ) {
         return adminSubscriptionPlanService.deactivatePlanPrice(planId, priceId);
+    }
+
+    @PostMapping("/{planId}/entitlements")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PlanEntitlementResponse addPlanEntitlement(
+            @PathVariable Long planId,
+            @Valid @RequestBody CreatePlanEntitlementRequest request
+    ) {
+        return adminSubscriptionPlanService.addPlanEntitlement(planId, request);
+    }
+
+    @PutMapping("/{planId}/entitlements/{entitlementId}")
+    public PlanEntitlementResponse updatePlanEntitlement(
+            @PathVariable Long planId,
+            @PathVariable Long entitlementId,
+            @Valid @RequestBody UpdatePlanEntitlementRequest request
+    ) {
+        return adminSubscriptionPlanService.updatePlanEntitlement(planId, entitlementId, request);
+    }
+
+    @DeleteMapping("/{planId}/entitlements/{entitlementId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removePlanEntitlement(
+            @PathVariable Long planId,
+            @PathVariable Long entitlementId
+    ) {
+        adminSubscriptionPlanService.removePlanEntitlement(planId, entitlementId);
     }
 }

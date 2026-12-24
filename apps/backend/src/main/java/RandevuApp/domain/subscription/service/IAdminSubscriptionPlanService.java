@@ -1,9 +1,12 @@
 package RandevuApp.domain.subscription.service;
 
+import RandevuApp.domain.subscription.dto.CreatePlanEntitlementRequest;
 import RandevuApp.domain.subscription.dto.CreatePlanPriceRequest;
 import RandevuApp.domain.subscription.dto.CreateSubscriptionPlanRequest;
+import RandevuApp.domain.subscription.dto.PlanEntitlementResponse;
 import RandevuApp.domain.subscription.dto.PlanPriceResponse;
 import RandevuApp.domain.subscription.dto.SubscriptionPlanResponse;
+import RandevuApp.domain.subscription.dto.UpdatePlanEntitlementRequest;
 import RandevuApp.domain.subscription.dto.UpdatePlanPriceRequest;
 import RandevuApp.domain.subscription.dto.UpdateSubscriptionPlanRequest;
 import RandevuApp.domain.subscription.model.SubscriptionPlanStatus;
@@ -29,4 +32,10 @@ public interface IAdminSubscriptionPlanService {
     PlanPriceResponse updatePlanPrice(Long planId, Long priceId, UpdatePlanPriceRequest request);
 
     PlanPriceResponse deactivatePlanPrice(Long planId, Long priceId);
+
+    PlanEntitlementResponse addPlanEntitlement(Long planId, CreatePlanEntitlementRequest request);
+
+    PlanEntitlementResponse updatePlanEntitlement(Long planId, Long entitlementId, UpdatePlanEntitlementRequest request);
+
+    void removePlanEntitlement(Long planId, Long entitlementId);
 }

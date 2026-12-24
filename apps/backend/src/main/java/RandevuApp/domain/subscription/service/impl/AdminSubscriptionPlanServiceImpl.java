@@ -1,23 +1,30 @@
 package RandevuApp.domain.subscription.service.impl;
 
+import RandevuApp.domain.subscription.dto.CreatePlanEntitlementRequest;
 import RandevuApp.domain.subscription.dto.CreatePlanPriceRequest;
 import RandevuApp.domain.subscription.dto.CreateSubscriptionPlanRequest;
+import RandevuApp.domain.subscription.dto.PlanEntitlementResponse;
 import RandevuApp.domain.subscription.dto.PlanPriceResponse;
 import RandevuApp.domain.subscription.dto.SubscriptionPlanResponse;
+import RandevuApp.domain.subscription.dto.UpdatePlanEntitlementRequest;
 import RandevuApp.domain.subscription.dto.UpdatePlanPriceRequest;
 import RandevuApp.domain.subscription.dto.UpdateSubscriptionPlanRequest;
 import RandevuApp.domain.subscription.mapper.SubscriptionPlanMapper;
+import RandevuApp.domain.subscription.model.PlanEntitlement;
 import RandevuApp.domain.subscription.model.PlanPrice;
 import RandevuApp.domain.subscription.model.PlanPriceProviderMapping;
 import RandevuApp.domain.subscription.model.SubscriptionPlan;
 import RandevuApp.domain.subscription.model.SubscriptionPlanStatus;
 import RandevuApp.domain.subscription.service.IAdminSubscriptionPlanService;
+import RandevuApp.domain.subscription.service.IPlanEntitlementDomainService;
 import RandevuApp.domain.subscription.service.IPlanPriceDomainService;
 import RandevuApp.domain.subscription.service.IPlanPriceProviderMappingDomainService;
 import RandevuApp.domain.subscription.service.ISubscriptionPlanDomainService;
+import RandevuApp.domain.subscription.service.params.CreatePlanEntitlementParams;
 import RandevuApp.domain.subscription.service.params.CreatePlanPriceParams;
 import RandevuApp.domain.subscription.service.params.CreatePlanPriceProviderMappingParams;
 import RandevuApp.domain.subscription.service.params.CreateSubscriptionPlanParams;
+import RandevuApp.domain.subscription.service.params.UpdatePlanEntitlementParams;
 import RandevuApp.domain.subscription.service.params.UpdatePlanPriceParams;
 import RandevuApp.domain.subscription.service.params.UpdateSubscriptionPlanParams;
 import RandevuApp.integration.billing.BillingProviderRegistry;
@@ -42,6 +49,7 @@ public class AdminSubscriptionPlanServiceImpl implements IAdminSubscriptionPlanS
 
     private final ISubscriptionPlanDomainService planDomainService;
     private final IPlanPriceDomainService planPriceDomainService;
+    private final IPlanEntitlementDomainService planEntitlementDomainService;
     private final IPlanPriceProviderMappingDomainService mappingDomainService;
     private final IActiveBillingProviderResolver activeBillingProviderResolver;
     private final BillingProviderRegistry billingProviderRegistry;
@@ -60,7 +68,7 @@ public class AdminSubscriptionPlanServiceImpl implements IAdminSubscriptionPlanS
         );
         SubscriptionPlan plan = planDomainService.createEntity(params);
         SubscriptionPlan saved = planDomainService.save(plan);
-        return mapper.toAdminResponse(saved, Collections.emptyList(), Collections.emptyMap());
+        return mapper.toAdminResponse(saved, Collections.emptyList(), Collections.emptyMap(), Collections.emptyList());
     }
 
     @Override
@@ -118,16 +126,20 @@ public class AdminSubscriptionPlanServiceImpl implements IAdminSubscriptionPlanS
         List<SubscriptionPlan> plans = planDomainService.findAll(statusFilter);
         List<Long> planIds = plans.stream().map(SubscriptionPlan::getId).toList();
         List<PlanPrice> allPrices = planPriceDomainService.findAllByPlanIds(planIds);
+        List<PlanEntitlement> allEntitlements = planEntitlementDomainService.findAllByPlanIds(planIds);
 
         Map<Long, List<PlanPrice>> pricesByPlanId = allPrices.stream()
                 .collect(Collectors.groupingBy(price -> price.getPlan().getId()));
         Map<Long, List<PlanPriceProviderMapping>> mappingsByPriceId = loadMappingsByPriceId(allPrices);
+        Map<Long, List<PlanEntitlement>> entitlementsByPlanId = allEntitlements.stream()
+                .collect(Collectors.groupingBy(entitlement -> entitlement.getPlan().getId()));
 
         return plans.stream()
                 .map(plan -> mapper.toAdminResponse(
                         plan,
                         pricesByPlanId.getOrDefault(plan.getId(), Collections.emptyList()),
-                        mappingsByPriceId
+                        mappingsByPriceId,
+                        entitlementsByPlanId.getOrDefault(plan.getId(), Collections.emptyList())
                 ))
                 .toList();
     }
@@ -184,6 +196,49 @@ public class AdminSubscriptionPlanServiceImpl implements IAdminSubscriptionPlanS
         return mapper.toAdminPriceResponse(saved, mappings);
     }
 
+    @Override
+    @Transactional
+    public PlanEntitlementResponse addPlanEntitlement(Long planId, CreatePlanEntitlementRequest request) {
+        SubscriptionPlan plan = planDomainService.getById(planId);
+        CreatePlanEntitlementParams params = new CreatePlanEntitlementParams(
+                request.entitlementKey(),
+                request.limitValue(),
+                request.unlimited(),
+                request.enabled()
+        );
+        PlanEntitlement entitlement = planEntitlementDomainService.createEntity(plan, params);
+        PlanEntitlement saved = planEntitlementDomainService.save(entitlement);
+        return mapper.toAdminEntitlementResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public PlanEntitlementResponse updatePlanEntitlement(
+            Long planId,
+            Long entitlementId,
+            UpdatePlanEntitlementRequest request
+    ) {
+        planDomainService.getById(planId);
+        PlanEntitlement entitlement = planEntitlementDomainService.getByIdAndPlanId(entitlementId, planId);
+        UpdatePlanEntitlementParams params = new UpdatePlanEntitlementParams(
+                request.limitValue(),
+                request.unlimited(),
+                request.enabled()
+        );
+        planEntitlementDomainService.applyUpdate(entitlement, params);
+        PlanEntitlement saved = planEntitlementDomainService.save(entitlement);
+        return mapper.toAdminEntitlementResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public void removePlanEntitlement(Long planId, Long entitlementId) {
+        planDomainService.getById(planId);
+        PlanEntitlement entitlement = planEntitlementDomainService.getByIdAndPlanId(entitlementId, planId);
+        planEntitlementDomainService.validateRemovable(entitlement);
+        planEntitlementDomainService.delete(entitlement);
+    }
+
     private void syncPaidPricesIfRequired(SubscriptionPlan plan, List<PlanPrice> paidPrices) {
         if (paidPrices.isEmpty()) {
             return;
@@ -236,7 +291,8 @@ public class AdminSubscriptionPlanServiceImpl implements IAdminSubscriptionPlanS
     private SubscriptionPlanResponse buildAdminPlanResponse(SubscriptionPlan plan) {
         List<PlanPrice> prices = planPriceDomainService.findAllByPlanId(plan.getId());
         Map<Long, List<PlanPriceProviderMapping>> mappingsByPriceId = loadMappingsByPriceId(prices);
-        return mapper.toAdminResponse(plan, prices, mappingsByPriceId);
+        List<PlanEntitlement> entitlements = planEntitlementDomainService.findAllByPlanId(plan.getId());
+        return mapper.toAdminResponse(plan, prices, mappingsByPriceId, entitlements);
     }
 
     private Map<Long, List<PlanPriceProviderMapping>> loadMappingsByPriceId(List<PlanPrice> prices) {
