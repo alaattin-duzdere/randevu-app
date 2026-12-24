@@ -107,8 +107,10 @@ public class BillingPolicyDomainServiceImpl implements IBillingPolicyDomainServi
     }
 
     private BillingPolicy buildDefaultPolicy() {
-        BillingProvider defaultProvider = billingProperties.getActiveProvider() != null
-                ? billingProperties.getActiveProvider()
+        BillingProvider configuredProvider = billingProperties.getActiveProvider();
+        BillingProvider defaultProvider = (configuredProvider != null
+                && billingProviderRegistry.isRegistered(configuredProvider))
+                ? configuredProvider
                 : BillingProvider.INTERNAL;
 
         return BillingPolicy.builder()

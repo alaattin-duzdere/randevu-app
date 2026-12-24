@@ -54,7 +54,7 @@ class BillingPolicyIntegrationTest extends AbstractIntegrationTest {
         Instant firstUpdateAt = Instant.parse("2026-08-01T09:30:00Z");
         testClock.setInstant(firstUpdateAt);
 
-        long freePlanId = createDraftPlan("FREE_TIER", "Free Tier", 1, true);
+        long freePlanId = createDraftPlan("FREE_PLAN", "Free Plan", 1, true);
         long freePriceId = createPrice(freePlanId, "MONTHLY", "TRY", "0.00", 0, false);
         publishPlan(freePlanId);
 
@@ -65,16 +65,7 @@ class BillingPolicyIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(put("/admin/billing/policy")
                         .with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "defaultOnboardingPlanPriceId": %d,
-                                  "fallbackPlanPriceId": %d,
-                                  "gracePeriodDays": 7,
-                                  "trialEligibilityScope": "PER_OWNER",
-                                  "maxTrialsPerOwner": 3,
-                                  "activeBillingProvider": "IYZICO"
-                                }
-                                """.formatted(cardlessTrialPriceId, freePriceId)))
+                        .content(policyPayload(cardlessTrialPriceId, freePriceId, 7, "PER_OWNER", 3, "IYZICO")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.defaultOnboardingPlanPriceId", is((int) cardlessTrialPriceId)))
                 .andExpect(jsonPath("$.fallbackPlanPriceId", is((int) freePriceId)))
@@ -101,16 +92,18 @@ class BillingPolicyIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(put("/admin/billing/policy")
                         .with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "defaultOnboardingPlanPriceId": null,
-                                  "fallbackPlanPriceId": null,
-                                  "gracePeriodDays": 0,
-                                  "trialEligibilityScope": "PER_BUSINESS",
-                                  "maxTrialsPerOwner": 1,
-                                  "activeBillingProvider": "INTERNAL"
-                                }
-                                """))
+                        .content(policyPayload(null, null, 0, "PER_BUSINESS", 1, "INTERNAL")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.defaultOnboardingPlanPriceId", nullValue()))
+                .andExpect(jsonPath("$.fallbackPlanPriceId", nullValue()))
+                .andExpect(jsonPath("$.gracePeriodDays", is(0)))
+                .andExpect(jsonPath("$.trialEligibilityScope", is("PER_BUSINESS")))
+                .andExpect(jsonPath("$.maxTrialsPerOwner", is(1)))
+                .andExpect(jsonPath("$.activeBillingProvider", is("INTERNAL")))
+                .andExpect(jsonPath("$.updatedAt", is(clearAt.toString())));
+
+        mockMvc.perform(get("/admin/billing/policy")
+                        .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.defaultOnboardingPlanPriceId", nullValue()))
                 .andExpect(jsonPath("$.fallbackPlanPriceId", nullValue()))
@@ -145,32 +138,14 @@ class BillingPolicyIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(put("/admin/billing/policy")
                         .with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "defaultOnboardingPlanPriceId": 999999,
-                                  "fallbackPlanPriceId": null,
-                                  "gracePeriodDays": 0,
-                                  "trialEligibilityScope": "PER_BUSINESS",
-                                  "maxTrialsPerOwner": 1,
-                                  "activeBillingProvider": "IYZICO"
-                                }
-                                """))
+                        .content(policyPayload(999999L, null, 0, "PER_BUSINESS", 1, "IYZICO")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code", is("E404-RES")));
 
         mockMvc.perform(put("/admin/billing/policy")
                         .with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "defaultOnboardingPlanPriceId": null,
-                                  "fallbackPlanPriceId": 999999,
-                                  "gracePeriodDays": 0,
-                                  "trialEligibilityScope": "PER_BUSINESS",
-                                  "maxTrialsPerOwner": 1,
-                                  "activeBillingProvider": "IYZICO"
-                                }
-                                """))
+                        .content(policyPayload(null, 999999L, 0, "PER_BUSINESS", 1, "IYZICO")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code", is("E404-RES")));
 
@@ -185,32 +160,14 @@ class BillingPolicyIntegrationTest extends AbstractIntegrationTest {
             mockMvc.perform(put("/admin/billing/policy")
                             .with(user("admin").roles("ADMIN"))
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("""
-                                    {
-                                      "defaultOnboardingPlanPriceId": %d,
-                                      "fallbackPlanPriceId": null,
-                                      "gracePeriodDays": 0,
-                                      "trialEligibilityScope": "PER_BUSINESS",
-                                      "maxTrialsPerOwner": 1,
-                                      "activeBillingProvider": "IYZICO"
-                                    }
-                                    """.formatted(invalidPriceId)))
+                            .content(policyPayload(invalidPriceId, null, 0, "PER_BUSINESS", 1, "IYZICO")))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code", is("E400-GEN")));
 
             mockMvc.perform(put("/admin/billing/policy")
                             .with(user("admin").roles("ADMIN"))
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("""
-                                    {
-                                      "defaultOnboardingPlanPriceId": null,
-                                      "fallbackPlanPriceId": %d,
-                                      "gracePeriodDays": 0,
-                                      "trialEligibilityScope": "PER_BUSINESS",
-                                      "maxTrialsPerOwner": 1,
-                                      "activeBillingProvider": "IYZICO"
-                                    }
-                                    """.formatted(invalidPriceId)))
+                            .content(policyPayload(null, invalidPriceId, 0, "PER_BUSINESS", 1, "IYZICO")))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code", is("E400-GEN")));
         }
@@ -219,16 +176,7 @@ class BillingPolicyIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(put("/admin/billing/policy")
                         .with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "defaultOnboardingPlanPriceId": null,
-                                  "fallbackPlanPriceId": null,
-                                  "gracePeriodDays": -1,
-                                  "trialEligibilityScope": "PER_BUSINESS",
-                                  "maxTrialsPerOwner": 1,
-                                  "activeBillingProvider": "IYZICO"
-                                }
-                                """))
+                        .content(policyPayload(null, null, -1, "PER_BUSINESS", 1, "IYZICO")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code", is("E400-GEN")));
 
@@ -236,16 +184,7 @@ class BillingPolicyIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(put("/admin/billing/policy")
                         .with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "defaultOnboardingPlanPriceId": null,
-                                  "fallbackPlanPriceId": null,
-                                  "gracePeriodDays": 3,
-                                  "trialEligibilityScope": "PER_OWNER",
-                                  "maxTrialsPerOwner": 0,
-                                  "activeBillingProvider": "IYZICO"
-                                }
-                                """))
+                        .content(policyPayload(null, null, 3, "PER_OWNER", 0, "IYZICO")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code", is("E400-GEN")));
 
@@ -253,16 +192,7 @@ class BillingPolicyIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(put("/admin/billing/policy")
                         .with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "defaultOnboardingPlanPriceId": null,
-                                  "fallbackPlanPriceId": null,
-                                  "gracePeriodDays": 3,
-                                  "trialEligibilityScope": "PER_BUSINESS",
-                                  "maxTrialsPerOwner": 1,
-                                  "activeBillingProvider": "PADDLE"
-                                }
-                                """))
+                        .content(policyPayload(null, null, 3, "PER_BUSINESS", 1, "PADDLE")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code", is("E400-GEN")));
 
@@ -282,16 +212,7 @@ class BillingPolicyIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(put("/admin/billing/policy")
                         .with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "defaultOnboardingPlanPriceId": null,
-                                  "fallbackPlanPriceId": null,
-                                  "gracePeriodDays": 0,
-                                  "trialEligibilityScope": "PER_ACCOUNT",
-                                  "maxTrialsPerOwner": 1,
-                                  "activeBillingProvider": "IYZICO"
-                                }
-                                """))
+                        .content(policyPayload(null, null, 0, "PER_ACCOUNT", 1, "IYZICO")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code", is("E400-BAD")));
     }
@@ -302,16 +223,7 @@ class BillingPolicyIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(put("/admin/billing/policy")
                         .with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "defaultOnboardingPlanPriceId": null,
-                                  "fallbackPlanPriceId": null,
-                                  "gracePeriodDays": 0,
-                                  "trialEligibilityScope": "PER_BUSINESS",
-                                  "maxTrialsPerOwner": 1,
-                                  "activeBillingProvider": "INTERNAL"
-                                }
-                                """))
+                        .content(policyPayload(null, null, 0, "PER_BUSINESS", 1, "INTERNAL")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.activeBillingProvider", is("INTERNAL")));
 
@@ -330,16 +242,7 @@ class BillingPolicyIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(put("/admin/billing/policy")
                         .with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "defaultOnboardingPlanPriceId": null,
-                                  "fallbackPlanPriceId": null,
-                                  "gracePeriodDays": 5,
-                                  "trialEligibilityScope": "PER_OWNER",
-                                  "maxTrialsPerOwner": 2,
-                                  "activeBillingProvider": "IYZICO"
-                                }
-                                """))
+                        .content(policyPayload(null, null, 5, "PER_OWNER", 2, "IYZICO")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.activeBillingProvider", is("IYZICO")));
 
@@ -359,16 +262,7 @@ class BillingPolicyIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void enforcesAdminRoleAuthorizationOnBillingPolicyEndpoints() throws Exception {
-        String payload = """
-                {
-                  "defaultOnboardingPlanPriceId": null,
-                  "fallbackPlanPriceId": null,
-                  "gracePeriodDays": 3,
-                  "trialEligibilityScope": "PER_BUSINESS",
-                  "maxTrialsPerOwner": 1,
-                  "activeBillingProvider": "INTERNAL"
-                }
-                """;
+        String payload = policyPayload(null, null, 3, "PER_BUSINESS", 1, "INTERNAL");
 
         // Unauthenticated -> 401
         mockMvc.perform(get("/admin/billing/policy"))
@@ -400,6 +294,33 @@ class BillingPolicyIntegrationTest extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isForbidden());
+    }
+
+    private String policyPayload(
+            Long defaultOnboardingPlanPriceId,
+            Long fallbackPlanPriceId,
+            int gracePeriodDays,
+            String trialEligibilityScope,
+            int maxTrialsPerOwner,
+            String activeBillingProvider
+    ) {
+        return """
+                {
+                  "defaultOnboardingPlanPriceId": %s,
+                  "fallbackPlanPriceId": %s,
+                  "gracePeriodDays": %d,
+                  "trialEligibilityScope": "%s",
+                  "maxTrialsPerOwner": %d,
+                  "activeBillingProvider": "%s"
+                }
+                """.formatted(
+                defaultOnboardingPlanPriceId != null ? defaultOnboardingPlanPriceId.toString() : "null",
+                fallbackPlanPriceId != null ? fallbackPlanPriceId.toString() : "null",
+                gracePeriodDays,
+                trialEligibilityScope,
+                maxTrialsPerOwner,
+                activeBillingProvider
+        );
     }
 
     private long createDraftPlan(String code, String name, int displayOrder, boolean isPublic) throws Exception {

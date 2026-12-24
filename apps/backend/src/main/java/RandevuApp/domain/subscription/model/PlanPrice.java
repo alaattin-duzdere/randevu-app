@@ -60,6 +60,9 @@ public class PlanPrice extends BaseEntity {
     }
 
     public boolean requiresUpfrontPayment() {
+        if (amount == null) {
+            return true;
+        }
         if (!isPaid()) {
             return false;
         }

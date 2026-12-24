@@ -35,6 +35,7 @@ public class BillingPolicy {
     private Long id = SINGLETON_ID;
 
     @Version
+    @Column(nullable = false)
     private Long version;
 
     @Column(name = "default_onboarding_plan_price_id")

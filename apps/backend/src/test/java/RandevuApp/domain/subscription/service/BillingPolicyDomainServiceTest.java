@@ -79,6 +79,16 @@ class BillingPolicyDomainServiceTest {
     }
 
     @Test
+    void fallsBackToInternalWhenConfiguredDefaultProviderIsUnregistered() {
+        billingProperties.setActiveProvider(BillingProvider.PADDLE);
+        when(billingPolicyRepository.findById(BillingPolicy.SINGLETON_ID)).thenReturn(Optional.empty());
+
+        BillingPolicy policy = billingPolicyDomainService.getCurrentPolicy();
+
+        assertThat(policy.getActiveBillingProvider()).isEqualTo(BillingProvider.INTERNAL);
+    }
+
+    @Test
     void appliesValidUpdateWithPublishedZeroPriceAndCardlessTrialAndSupportsClearingNullables() {
         Instant updateInstant = Instant.parse("2026-07-01T10:15:00Z");
         clock.setInstant(updateInstant);
@@ -91,7 +101,7 @@ class BillingPolicyDomainServiceTest {
         PlanPrice publishedZeroPrice = planPrice(10L, SubscriptionPlanStatus.PUBLISHED, true, "0.00", 0, false);
         PlanPrice publishedCardlessTrial = planPrice(20L, SubscriptionPlanStatus.PUBLISHED, true, "499.00", 14, false);
 
-        billingPolicyDomainService.applyUpdate(policy, UpdateBillingPolicyParams.builder()
+        billingPolicyDomainService.applyUpdate(policy, validParamsBuilder()
                 .defaultOnboardingPlanPrice(publishedCardlessTrial)
                 .fallbackPlanPrice(publishedZeroPrice)
                 .gracePeriodDays(7)
@@ -111,14 +121,7 @@ class BillingPolicyDomainServiceTest {
         Instant clearInstant = Instant.parse("2026-07-02T11:00:00Z");
         clock.setInstant(clearInstant);
 
-        billingPolicyDomainService.applyUpdate(policy, UpdateBillingPolicyParams.builder()
-                .defaultOnboardingPlanPrice(null)
-                .fallbackPlanPrice(null)
-                .gracePeriodDays(0)
-                .trialEligibilityScope(TrialEligibilityScope.PER_BUSINESS)
-                .maxTrialsPerOwner(1)
-                .activeBillingProvider(BillingProvider.INTERNAL)
-                .build());
+        billingPolicyDomainService.applyUpdate(policy, validParamsBuilder().build());
 
         assertThat(policy.getDefaultOnboardingPlanPriceId()).isNull();
         assertThat(policy.getFallbackPlanPriceId()).isNull();
@@ -141,31 +144,25 @@ class BillingPolicyDomainServiceTest {
         PlanPrice inactiveFreePrice = planPrice(3L, SubscriptionPlanStatus.PUBLISHED, false, "0.00", 0, false);
         PlanPrice paidNoTrialPrice = planPrice(4L, SubscriptionPlanStatus.PUBLISHED, true, "299.00", 0, false);
         PlanPrice paidCardBackedTrialPrice = planPrice(5L, SubscriptionPlanStatus.PUBLISHED, true, "299.00", 14, true);
+        PlanPrice nullAmountPrice = planPrice(6L, SubscriptionPlanStatus.PUBLISHED, true, null, 0, false);
 
         for (PlanPrice invalid : List.of(
                 draftFreePrice,
                 archivedFreePrice,
                 inactiveFreePrice,
                 paidNoTrialPrice,
-                paidCardBackedTrialPrice
+                paidCardBackedTrialPrice,
+                nullAmountPrice
         )) {
-            assertThatThrownBy(() -> billingPolicyDomainService.applyUpdate(policy, UpdateBillingPolicyParams.builder()
-                    .defaultOnboardingPlanPrice(invalid)
-                    .gracePeriodDays(0)
-                    .trialEligibilityScope(TrialEligibilityScope.PER_BUSINESS)
-                    .maxTrialsPerOwner(1)
-                    .activeBillingProvider(BillingProvider.INTERNAL)
-                    .build()))
-                    .isInstanceOf(InvalidInputException.class);
+            assertThatThrownBy(() -> billingPolicyDomainService.applyUpdate(
+                    policy,
+                    validParamsBuilder().defaultOnboardingPlanPrice(invalid).build()
+            )).isInstanceOf(InvalidInputException.class);
 
-            assertThatThrownBy(() -> billingPolicyDomainService.applyUpdate(policy, UpdateBillingPolicyParams.builder()
-                    .fallbackPlanPrice(invalid)
-                    .gracePeriodDays(0)
-                    .trialEligibilityScope(TrialEligibilityScope.PER_BUSINESS)
-                    .maxTrialsPerOwner(1)
-                    .activeBillingProvider(BillingProvider.INTERNAL)
-                    .build()))
-                    .isInstanceOf(InvalidInputException.class);
+            assertThatThrownBy(() -> billingPolicyDomainService.applyUpdate(
+                    policy,
+                    validParamsBuilder().fallbackPlanPrice(invalid).build()
+            )).isInstanceOf(InvalidInputException.class);
         }
     }
 
@@ -176,45 +173,35 @@ class BillingPolicyDomainServiceTest {
                 .activeBillingProvider(BillingProvider.INTERNAL)
                 .build();
 
-        assertThatThrownBy(() -> billingPolicyDomainService.applyUpdate(policy, UpdateBillingPolicyParams.builder()
-                .gracePeriodDays(-1)
-                .trialEligibilityScope(TrialEligibilityScope.PER_BUSINESS)
-                .maxTrialsPerOwner(1)
-                .activeBillingProvider(BillingProvider.INTERNAL)
-                .build()))
-                .isInstanceOf(InvalidInputException.class);
+        assertThatThrownBy(() -> billingPolicyDomainService.applyUpdate(
+                policy, validParamsBuilder().gracePeriodDays(-1).build()
+        )).isInstanceOf(InvalidInputException.class);
 
-        assertThatThrownBy(() -> billingPolicyDomainService.applyUpdate(policy, UpdateBillingPolicyParams.builder()
-                .gracePeriodDays(0)
-                .trialEligibilityScope(null)
-                .maxTrialsPerOwner(1)
-                .activeBillingProvider(BillingProvider.INTERNAL)
-                .build()))
-                .isInstanceOf(InvalidInputException.class);
+        assertThatThrownBy(() -> billingPolicyDomainService.applyUpdate(
+                policy, validParamsBuilder().trialEligibilityScope(null).build()
+        )).isInstanceOf(InvalidInputException.class);
 
-        assertThatThrownBy(() -> billingPolicyDomainService.applyUpdate(policy, UpdateBillingPolicyParams.builder()
-                .gracePeriodDays(0)
-                .trialEligibilityScope(TrialEligibilityScope.PER_OWNER)
-                .maxTrialsPerOwner(0)
-                .activeBillingProvider(BillingProvider.INTERNAL)
-                .build()))
-                .isInstanceOf(InvalidInputException.class);
+        assertThatThrownBy(() -> billingPolicyDomainService.applyUpdate(
+                policy, validParamsBuilder().trialEligibilityScope(TrialEligibilityScope.PER_OWNER).maxTrialsPerOwner(0).build()
+        )).isInstanceOf(InvalidInputException.class);
 
-        assertThatThrownBy(() -> billingPolicyDomainService.applyUpdate(policy, UpdateBillingPolicyParams.builder()
-                .gracePeriodDays(0)
-                .trialEligibilityScope(TrialEligibilityScope.PER_BUSINESS)
-                .maxTrialsPerOwner(1)
-                .activeBillingProvider(null)
-                .build()))
-                .isInstanceOf(InvalidInputException.class);
+        assertThatThrownBy(() -> billingPolicyDomainService.applyUpdate(
+                policy, validParamsBuilder().activeBillingProvider(null).build()
+        )).isInstanceOf(InvalidInputException.class);
 
-        assertThatThrownBy(() -> billingPolicyDomainService.applyUpdate(policy, UpdateBillingPolicyParams.builder()
+        assertThatThrownBy(() -> billingPolicyDomainService.applyUpdate(
+                policy, validParamsBuilder().activeBillingProvider(BillingProvider.PADDLE).build()
+        )).isInstanceOf(InvalidInputException.class);
+    }
+
+    private UpdateBillingPolicyParams.UpdateBillingPolicyParamsBuilder validParamsBuilder() {
+        return UpdateBillingPolicyParams.builder()
+                .defaultOnboardingPlanPrice(null)
+                .fallbackPlanPrice(null)
                 .gracePeriodDays(0)
                 .trialEligibilityScope(TrialEligibilityScope.PER_BUSINESS)
                 .maxTrialsPerOwner(1)
-                .activeBillingProvider(BillingProvider.PADDLE)
-                .build()))
-                .isInstanceOf(InvalidInputException.class);
+                .activeBillingProvider(BillingProvider.INTERNAL);
     }
 
     private PlanPrice planPrice(
@@ -236,7 +223,7 @@ class BillingPolicyDomainServiceTest {
                 .plan(plan)
                 .billingInterval(BillingInterval.MONTHLY)
                 .currency("TRY")
-                .amount(new BigDecimal(amount))
+                .amount(amount != null ? new BigDecimal(amount) : null)
                 .trialDays(trialDays)
                 .trialRequiresPaymentMethod(trialRequiresPaymentMethod)
                 .active(active)
