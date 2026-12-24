@@ -94,4 +94,9 @@ public class IntegrationTestConfig {
     public InMemoryTokenBlacklistService inMemoryTokenBlacklistService() {
         return new InMemoryTokenBlacklistService();
     }
+
+    @Bean
+    public FakeSubscriptionBillingPort fakeSubscriptionBillingPort() {
+        return new FakeSubscriptionBillingPort();
+    }
 }

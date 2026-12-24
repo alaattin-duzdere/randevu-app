@@ -24,6 +24,7 @@ public enum ErrorCode {
     ERROR_RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "E404-RES", "The requested resource was not found."),
     ERROR_CONFLICT(HttpStatus.CONFLICT, "E409-CON", "Resource already exists or state prevents action."),
     ERROR_DATA_INTEGRITY_VIOLATION(HttpStatus.CONFLICT, "E409-DATA", "Data integrity violation."),
+    PLAN_PRICE_IMMUTABLE(HttpStatus.CONFLICT, "E409-PRICE-IMMUTABLE", "Published plan price monetary terms and billing interval cannot be modified."),
 
     // Authentication/Authorization Errors
     ERROR_UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "E401-AUTH", "Authentication is required or has failed."),
@@ -34,6 +35,7 @@ public enum ErrorCode {
     // --- SERVER ERROR CODES (5xx) ---
     ERROR_INTERNAL_SERVER(HttpStatus.INTERNAL_SERVER_ERROR, "E500-SYS", "An unexpected server error occurred."),
     ERROR_EMAIL_SERVICE_FAILURE(HttpStatus.BAD_GATEWAY, "E502-MAIL", "Failed to send email."),
+    BILLING_PROVIDER_ERROR(HttpStatus.BAD_GATEWAY, "E502-BILLING", "External billing provider operation failed."),
 
     // Authentication & Authorization Errors
     ERROR_INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "E401-CRED", "Invalid email/phone or password."),
