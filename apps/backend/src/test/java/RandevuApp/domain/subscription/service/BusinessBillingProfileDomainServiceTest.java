@@ -14,6 +14,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Locale;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -163,6 +164,34 @@ class BusinessBillingProfileDomainServiceTest {
         assertThatThrownBy(() -> domainService.upsert(business, badEmail))
                 .isInstanceOf(InvalidInputException.class)
                 .hasMessageContaining("email");
+    }
+
+    @Test
+    void normalizesUppercaseIEmailSafelyUnderTurkishLocale() {
+        Locale previous = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            Business business = Business.builder().name("Salon TR").slug("salon-tr").timeZone("Europe/Istanbul").build();
+            when(billingProfileRepository.findByBusinessId(business.getId())).thenReturn(Optional.empty());
+            when(billingProfileRepository.save(any(BusinessBillingProfile.class)))
+                    .thenAnswer(invocation -> invocation.getArgument(0));
+
+            UpsertBusinessBillingProfileParams params = UpsertBusinessBillingProfileParams.builder()
+                    .taxpayerType(TaxpayerType.COMPANY)
+                    .legalTitle("TR Ltd.")
+                    .taxNumber("8760047464")
+                    .taxOffice("Kadıköy")
+                    .billingAddress("Address 1")
+                    .city("İstanbul")
+                    .district("Kadıköy")
+                    .invoicingEmail("INFO@ISTANBULSALON.COM")
+                    .build();
+
+            BusinessBillingProfile saved = domainService.upsert(business, params);
+            assertThat(saved.getInvoicingEmail()).isEqualTo("info@istanbulsalon.com");
+        } finally {
+            Locale.setDefault(previous);
+        }
     }
 
     @Test

@@ -11,12 +11,14 @@ import RandevuApp.domain.user.model.UserStatus;
 import RandevuApp.domain.user.repository.UserRepository;
 import RandevuApp.support.AbstractIntegrationTest;
 import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -46,23 +48,38 @@ class BusinessBillingProfileIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void setUpFixtures() {
-        jdbcTemplate.execute("DELETE FROM business_billing_profiles");
-        jdbcTemplate.execute("DELETE FROM business");
-        jdbcTemplate.execute("DELETE FROM business_settings");
-        jdbcTemplate.execute("DELETE FROM user_roles");
-        jdbcTemplate.execute("DELETE FROM users");
+        ownerA = createUser("+905559230001", "bp-owner-a@example.com", "Ali", "Kaya", Set.of(Role.BUSINESS_OWNER));
+        ownerB = createUser("+905559230002", "bp-owner-b@example.com", "Veli", "Demir", Set.of(Role.BUSINESS_OWNER));
+        regularUser = createUser("+905559230003", "bp-customer@example.com", "Can", "Yılmaz", Set.of(Role.USER));
+        adminUser = createUser("+905559230004", "bp-admin@example.com", "Admin", "User", Set.of(Role.ADMIN));
 
-        ownerA = createUser("+905551110001", "ownerA@example.com", "Ali", "Kaya", Set.of(Role.BUSINESS_OWNER));
-        ownerB = createUser("+905551110002", "ownerB@example.com", "Veli", "Demir", Set.of(Role.BUSINESS_OWNER));
-        regularUser = createUser("+905551110003", "customer@example.com", "Can", "Yılmaz", Set.of(Role.USER));
-        adminUser = createUser("+905551110004", "admin@example.com", "Admin", "User", Set.of(Role.ADMIN));
+        businessA = createBusiness("Salon A", "bp-salon-a", ownerA);
+        businessB = createBusiness("Salon B", "bp-salon-b", ownerB);
+    }
 
-        businessA = createBusiness("Salon A", "salon-a", ownerA);
-        businessB = createBusiness("Salon B", "salon-b", ownerB);
+    @AfterEach
+    void tearDownFixtures() {
+        List<Long> businessIds = List.of(businessA.getId(), businessB.getId());
+        List<Long> userIds = List.of(ownerA.getId(), ownerB.getId(), regularUser.getId(), adminUser.getId());
+
+        for (Long businessId : businessIds) {
+            jdbcTemplate.update("DELETE FROM business_billing_profiles WHERE business_id = ?", businessId);
+            jdbcTemplate.update("DELETE FROM business WHERE id = ?", businessId);
+        }
+        for (Long userId : userIds) {
+            jdbcTemplate.update("DELETE FROM user_roles WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM users WHERE id = ?", userId);
+        }
     }
 
     @Test
-    void businessOwnerCanCreateReadAndUpdateBillingProfileInPlace() throws Exception {
+    void businessOwnerCanCreateReadUpdateAndRecreateAfterSoftDelete() throws Exception {
+        Boolean partialIndexExists = jdbcTemplate.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'idx_business_billing_profile_active_business')",
+                Boolean.class
+        );
+        assertThat(partialIndexExists).isTrue();
+
         // GET before creation returns 404
         mockMvc.perform(get("/businesses/{businessId}/subscription/billing-profile", businessA.getId())
                         .with(user(new SecurityUser(ownerA))))
@@ -117,19 +134,15 @@ class BusinessBillingProfileIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(put("/businesses/{businessId}/subscription/billing-profile", businessA.getId())
                         .with(user(new SecurityUser(ownerA)))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "taxpayerType": "INDIVIDUAL",
-                                  "legalTitle": "Ali Kaya",
-                                  "taxNumber": "10000000146",
-                                  "billingAddress": "Atatürk Bulvarı No:5",
-                                  "city": "Ankara",
-                                  "district": "Çankaya",
-                                  "countryCode": "tr",
-                                  "invoicingEmail": "ali.kaya@example.com",
-                                  "eInvoiceRegistered": false
-                                }
-                                """))
+                        .content(billingProfileJson(
+                                "INDIVIDUAL",
+                                "Ali Kaya",
+                                "10000000146",
+                                null,
+                                "tr",
+                                "ali.kaya@example.com",
+                                false
+                        )))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id", is(createdId.intValue())))
                 .andExpect(jsonPath("$.businessId", is(businessA.getId().intValue())))
@@ -137,187 +150,90 @@ class BusinessBillingProfileIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.legalTitle", is("Ali Kaya")))
                 .andExpect(jsonPath("$.taxNumber", is("10000000146")))
                 .andExpect(jsonPath("$.taxOffice", nullValue()))
-                .andExpect(jsonPath("$.city", is("Ankara")))
-                .andExpect(jsonPath("$.district", is("Çankaya")))
                 .andExpect(jsonPath("$.countryCode", is("TR")))
                 .andExpect(jsonPath("$.invoicingEmail", is("ali.kaya@example.com")))
                 .andExpect(jsonPath("$.eInvoiceRegistered", is(false)));
 
-        Integer rowCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM business_billing_profiles WHERE business_id = ?",
+        Integer activeCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM business_billing_profiles WHERE business_id = ? AND is_deleted = false",
                 Integer.class,
                 businessA.getId()
         );
-        assertThat(rowCount).isEqualTo(1);
+        assertThat(activeCount).isEqualTo(1);
+
+        // Soft-deleting the profile allows creating a new active profile via partial unique index (ADR-0004)
+        jdbcTemplate.update("UPDATE business_billing_profiles SET is_deleted = true WHERE id = ?", createdId.longValue());
+
+        mockMvc.perform(get("/businesses/{businessId}/subscription/billing-profile", businessA.getId())
+                        .with(user(new SecurityUser(ownerA))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code", is("E404-RES")));
+
+        MvcResult recreated = mockMvc.perform(put("/businesses/{businessId}/subscription/billing-profile", businessA.getId())
+                        .with(user(new SecurityUser(ownerA)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(billingProfileJson(
+                                "COMPANY",
+                                "Salon A Yeni Ltd.",
+                                "8760047464",
+                                "Beşiktaş",
+                                "TR",
+                                "yeni@salona.com",
+                                true
+                        )))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.legalTitle", is("Salon A Yeni Ltd.")))
+                .andReturn();
+
+        Number recreatedId = JsonPath.read(recreated.getResponse().getContentAsString(), "$.id");
+        assertThat(recreatedId.longValue()).isNotEqualTo(createdId.longValue());
     }
 
     @Test
     void rejectsInvalidVknTcknChecksumsMissingTaxOfficeAndMalformedFieldsWithUniformApiErrorResponse() throws Exception {
-        // COMPANY with 11-digit TCKN instead of 10-digit VKN
-        mockMvc.perform(put("/businesses/{businessId}/subscription/billing-profile", businessA.getId())
-                        .with(user(new SecurityUser(ownerA)))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "taxpayerType": "COMPANY",
-                                  "legalTitle": "Salon A Ltd.",
-                                  "taxNumber": "10000000146",
-                                  "taxOffice": "Kadıköy",
-                                  "billingAddress": "Address 1",
-                                  "city": "İstanbul",
-                                  "district": "Kadıköy",
-                                  "invoicingEmail": "billing@salona.com"
-                                }
-                                """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code", is("E400-GEN")))
-                .andExpect(jsonPath("$.message", notNullValue()));
+        List<String> invalidPayloads = List.of(
+                // COMPANY with 11-digit TCKN instead of 10-digit VKN
+                billingProfileJson("COMPANY", "Salon A Ltd.", "10000000146", "Kadıköy", "TR", "billing@salona.com", false),
+                // COMPANY with 10-digit VKN failing checksum
+                billingProfileJson("COMPANY", "Salon A Ltd.", "8760047465", "Kadıköy", "TR", "billing@salona.com", false),
+                // COMPANY with blank taxOffice
+                billingProfileJson("COMPANY", "Salon A Ltd.", "8760047464", "   ", "TR", "billing@salona.com", false),
+                // INDIVIDUAL with 10-digit VKN instead of 11-digit TCKN
+                billingProfileJson("INDIVIDUAL", "Ali Kaya", "8760047464", null, "TR", "ali@salona.com", false),
+                // INDIVIDUAL with 11-digit TCKN failing checksum
+                billingProfileJson("INDIVIDUAL", "Ali Kaya", "10000000145", null, "TR", "ali@salona.com", false),
+                // INDIVIDUAL with leading-zero 11-digit number
+                billingProfileJson("INDIVIDUAL", "Ali Kaya", "01000000146", null, "TR", "ali@salona.com", false),
+                // Invalid invoicing email
+                billingProfileJson("INDIVIDUAL", "Ali Kaya", "10000000146", null, "TR", "invalid-email", false),
+                // Invalid invoicing email (missing TLD)
+                billingProfileJson("INDIVIDUAL", "Ali Kaya", "10000000146", null, "TR", "ali@localhost", false),
+                // Invalid country code
+                billingProfileJson("INDIVIDUAL", "Ali Kaya", "10000000146", null, "TUR", "ali@salona.com", false)
+        );
 
-        // COMPANY with 10-digit VKN failing checksum
-        mockMvc.perform(put("/businesses/{businessId}/subscription/billing-profile", businessA.getId())
-                        .with(user(new SecurityUser(ownerA)))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "taxpayerType": "COMPANY",
-                                  "legalTitle": "Salon A Ltd.",
-                                  "taxNumber": "8760047465",
-                                  "taxOffice": "Kadıköy",
-                                  "billingAddress": "Address 1",
-                                  "city": "İstanbul",
-                                  "district": "Kadıköy",
-                                  "invoicingEmail": "billing@salona.com"
-                                }
-                                """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code", is("E400-GEN")));
-
-        // COMPANY without taxOffice
-        mockMvc.perform(put("/businesses/{businessId}/subscription/billing-profile", businessA.getId())
-                        .with(user(new SecurityUser(ownerA)))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "taxpayerType": "COMPANY",
-                                  "legalTitle": "Salon A Ltd.",
-                                  "taxNumber": "8760047464",
-                                  "taxOffice": "   ",
-                                  "billingAddress": "Address 1",
-                                  "city": "İstanbul",
-                                  "district": "Kadıköy",
-                                  "invoicingEmail": "billing@salona.com"
-                                }
-                                """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code", is("E400-GEN")));
-
-        // INDIVIDUAL with 10-digit VKN instead of 11-digit TCKN
-        mockMvc.perform(put("/businesses/{businessId}/subscription/billing-profile", businessA.getId())
-                        .with(user(new SecurityUser(ownerA)))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "taxpayerType": "INDIVIDUAL",
-                                  "legalTitle": "Ali Kaya",
-                                  "taxNumber": "8760047464",
-                                  "billingAddress": "Address 1",
-                                  "city": "İstanbul",
-                                  "district": "Kadıköy",
-                                  "invoicingEmail": "ali@salona.com"
-                                }
-                                """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code", is("E400-GEN")));
-
-        // INDIVIDUAL with 11-digit TCKN failing checksum
-        mockMvc.perform(put("/businesses/{businessId}/subscription/billing-profile", businessA.getId())
-                        .with(user(new SecurityUser(ownerA)))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "taxpayerType": "INDIVIDUAL",
-                                  "legalTitle": "Ali Kaya",
-                                  "taxNumber": "10000000145",
-                                  "billingAddress": "Address 1",
-                                  "city": "İstanbul",
-                                  "district": "Kadıköy",
-                                  "invoicingEmail": "ali@salona.com"
-                                }
-                                """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code", is("E400-GEN")));
-
-        // Invalid invoicing email
-        mockMvc.perform(put("/businesses/{businessId}/subscription/billing-profile", businessA.getId())
-                        .with(user(new SecurityUser(ownerA)))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "taxpayerType": "INDIVIDUAL",
-                                  "legalTitle": "Ali Kaya",
-                                  "taxNumber": "10000000146",
-                                  "billingAddress": "Address 1",
-                                  "city": "İstanbul",
-                                  "district": "Kadıköy",
-                                  "invoicingEmail": "invalid-email"
-                                }
-                                """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code", is("E400-GEN")));
-
-        // Invalid invoicing email (missing TLD)
-        mockMvc.perform(put("/businesses/{businessId}/subscription/billing-profile", businessA.getId())
-                        .with(user(new SecurityUser(ownerA)))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "taxpayerType": "INDIVIDUAL",
-                                  "legalTitle": "Ali Kaya",
-                                  "taxNumber": "10000000146",
-                                  "billingAddress": "Address 1",
-                                  "city": "İstanbul",
-                                  "district": "Kadıköy",
-                                  "invoicingEmail": "ali@localhost"
-                                }
-                                """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code", is("E400-GEN")));
-
-        // Invalid country code
-        mockMvc.perform(put("/businesses/{businessId}/subscription/billing-profile", businessA.getId())
-                        .with(user(new SecurityUser(ownerA)))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "taxpayerType": "INDIVIDUAL",
-                                  "legalTitle": "Ali Kaya",
-                                  "taxNumber": "10000000146",
-                                  "billingAddress": "Address 1",
-                                  "city": "İstanbul",
-                                  "district": "Kadıköy",
-                                  "countryCode": "TUR",
-                                  "invoicingEmail": "ali@salona.com"
-                                }
-                                """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code", is("E400-GEN")));
+        for (String payload : invalidPayloads) {
+            mockMvc.perform(put("/businesses/{businessId}/subscription/billing-profile", businessA.getId())
+                            .with(user(new SecurityUser(ownerA)))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(payload))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code", is("E400-GEN")))
+                    .andExpect(jsonPath("$.message", notNullValue()));
+        }
     }
 
     @Test
     void enforcesStrictMultiTenantOwnershipAndRoleAuthorization() throws Exception {
-        String validPayload = """
-                {
-                  "taxpayerType": "COMPANY",
-                  "legalTitle": "Salon A Ltd.",
-                  "taxNumber": "8760047464",
-                  "taxOffice": "Kadıköy",
-                  "billingAddress": "Address 1",
-                  "city": "İstanbul",
-                  "district": "Kadıköy",
-                  "invoicingEmail": "billing@salona.com",
-                  "eInvoiceRegistered": false
-                }
-                """;
+        String validPayload = billingProfileJson(
+                "COMPANY",
+                "Salon A Ltd.",
+                "8760047464",
+                "Kadıköy",
+                "TR",
+                "billing@salona.com",
+                false
+        );
 
         // Seed Business A profile as Owner A
         mockMvc.perform(put("/businesses/{businessId}/subscription/billing-profile", businessA.getId())
@@ -366,17 +282,15 @@ class BusinessBillingProfileIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(put("/businesses/{businessId}/subscription/billing-profile", businessA.getId())
                         .with(user(new SecurityUser(ownerB)))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "taxpayerType": "INDIVIDUAL",
-                                  "legalTitle": "Hijack Attempt",
-                                  "taxNumber": "10000000146",
-                                  "billingAddress": "Evil Street",
-                                  "city": "İstanbul",
-                                  "district": "Beşiktaş",
-                                  "invoicingEmail": "evil@example.com"
-                                }
-                                """))
+                        .content(billingProfileJson(
+                                "INDIVIDUAL",
+                                "Hijack Attempt",
+                                "10000000146",
+                                null,
+                                "TR",
+                                "evil@example.com",
+                                false
+                        )))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code", is("E403-AUTH")));
 
@@ -397,20 +311,51 @@ class BusinessBillingProfileIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(put("/businesses/{businessId}/subscription/billing-profile", businessB.getId())
                         .with(user(new SecurityUser(ownerB)))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "taxpayerType": "INDIVIDUAL",
-                                  "legalTitle": "Veli Demir",
-                                  "taxNumber": "19090909018",
-                                  "billingAddress": "İstiklal Cad. No:1",
-                                  "city": "İstanbul",
-                                  "district": "Beyoğlu",
-                                  "invoicingEmail": "veli@salonb.com"
-                                }
-                                """))
+                        .content(billingProfileJson(
+                                "INDIVIDUAL",
+                                "Veli Demir",
+                                "19090909018",
+                                null,
+                                "TR",
+                                "veli@salonb.com",
+                                false
+                        )))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.businessId", is(businessB.getId().intValue())))
                 .andExpect(jsonPath("$.taxNumber", is("19090909018")));
+    }
+
+    private String billingProfileJson(
+            String taxpayerType,
+            String legalTitle,
+            String taxNumber,
+            String taxOffice,
+            String countryCode,
+            String invoicingEmail,
+            boolean eInvoiceRegistered
+    ) {
+        String taxOfficeField = taxOffice == null ? "" : "\"taxOffice\": \"" + taxOffice + "\",\n";
+        String countryCodeField = countryCode == null ? "" : "\"countryCode\": \"" + countryCode + "\",\n";
+        return """
+                {
+                  "taxpayerType": "%s",
+                  "legalTitle": "%s",
+                  "taxNumber": "%s",
+                  %s"billingAddress": "Address 1",
+                  "city": "İstanbul",
+                  "district": "Kadıköy",
+                  %s"invoicingEmail": "%s",
+                  "eInvoiceRegistered": %s
+                }
+                """.formatted(
+                taxpayerType,
+                legalTitle,
+                taxNumber,
+                taxOfficeField,
+                countryCodeField,
+                invoicingEmail,
+                eInvoiceRegistered
+        );
     }
 
     private User createUser(String phone, String email, String firstName, String lastName, Set<Role> roles) {

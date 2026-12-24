@@ -1,7 +1,6 @@
 package RandevuApp.domain.subscription.service.impl;
 
 import RandevuApp.commons.util.ContactFormatUtil;
-import RandevuApp.commons.util.DataNormalizationUtil;
 import RandevuApp.domain.business.model.Business;
 import RandevuApp.domain.subscription.model.BusinessBillingProfile;
 import RandevuApp.domain.subscription.model.TaxpayerType;
@@ -15,22 +14,15 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.Locale;
-import java.util.Optional;
 import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class BusinessBillingProfileDomainServiceImpl implements IBusinessBillingProfileDomainService {
 
-    private static final String DEFAULT_COUNTRY_CODE = "TR";
     private static final Set<String> ISO_COUNTRY_CODES = Set.of(Locale.getISOCountries());
 
     private final BusinessBillingProfileRepository billingProfileRepository;
-
-    @Override
-    public Optional<BusinessBillingProfile> findByBusinessId(Long businessId) {
-        return billingProfileRepository.findByBusinessId(businessId);
-    }
 
     @Override
     public BusinessBillingProfile getByBusinessId(Long businessId) {
@@ -106,7 +98,7 @@ public class BusinessBillingProfileDomainServiceImpl implements IBusinessBilling
 
     private String normalizeCountryCode(String rawCountryCode) {
         if (rawCountryCode == null || rawCountryCode.isBlank()) {
-            return DEFAULT_COUNTRY_CODE;
+            return BusinessBillingProfile.DEFAULT_COUNTRY_CODE;
         }
         String normalized = rawCountryCode.trim().toUpperCase(Locale.ROOT);
         if (!ISO_COUNTRY_CODES.contains(normalized)) {
@@ -121,7 +113,7 @@ public class BusinessBillingProfileDomainServiceImpl implements IBusinessBilling
         if (rawEmail == null || rawEmail.isBlank()) {
             throw new InvalidInputException("Invoicing email is required.");
         }
-        String normalized = DataNormalizationUtil.normalizeEmail(rawEmail);
+        String normalized = rawEmail.trim().toLowerCase(Locale.ROOT);
         if (normalized.length() > 255 || !ContactFormatUtil.isEmail(normalized)) {
             throw new InvalidInputException("Invoicing email must be a valid email address.");
         }

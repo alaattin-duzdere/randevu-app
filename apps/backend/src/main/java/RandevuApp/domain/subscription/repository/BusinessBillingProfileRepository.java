@@ -8,6 +8,4 @@ import java.util.Optional;
 public interface BusinessBillingProfileRepository extends JpaRepository<BusinessBillingProfile, Long> {
 
     Optional<BusinessBillingProfile> findByBusinessId(Long businessId);
-
-    boolean existsByBusinessId(Long businessId);
 }

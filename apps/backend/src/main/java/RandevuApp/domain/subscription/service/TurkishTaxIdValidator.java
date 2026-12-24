@@ -71,12 +71,12 @@ public final class TurkishTaxIdValidator {
 
         int sum = 0;
         for (int i = 0; i < 9; i++) {
-            int tmp = (digits[i] + 9 - i) % 10;
-            int term = (tmp * (1 << (9 - i))) % 9;
-            if (tmp != 0 && term == 0) {
-                term = 9;
+            int shiftedDigit = (digits[i] + 9 - i) % 10;
+            int weightedMod = (shiftedDigit * (1 << (9 - i))) % 9;
+            if (shiftedDigit != 0 && weightedMod == 0) {
+                weightedMod = 9;
             }
-            sum += term;
+            sum += weightedMod;
         }
 
         int checkDigit = (10 - (sum % 10)) % 10;
