@@ -1,10 +1,9 @@
 package RandevuApp;
 
+import RandevuApp.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
-class RandevuAppApplicationTests {
+class RandevuAppApplicationTests extends AbstractIntegrationTest {
 
 	@Test
 	void contextLoads() {
